@@ -27,6 +27,7 @@ $var := "0.3"       // set an environment variable
 bar:                // declare a runnable
   echo "var: $var"   // run a command using an environment variable
   echo $$ARGS        // run a command using the rest of the commandline arguments
+  echo "$$FIRST_ARG -- $$REST_ARGS" // split arguments
   $$COMMAND $$values // run a command using variables
   ? command          // run a command, and continue even if it fails
   FOO :: "hello\nworld" // declare a string, evaluating escape chars (\t\n\v\f\r)

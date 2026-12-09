@@ -8,6 +8,9 @@ release:
   BUILD :: "odin build src -define:VERSION=$version -vet $$FLAGS"
   $$BUILD -out:ice.exe
   wsl sh -c "$$BUILD -out:ice-linux-x64"
+test-args:
+  echo "ARGS: $$ARGS"
+  echo "$$FIRST_ARG -- $$REST_ARGS"
 test-fail:
   ./fail.ps1
   echo "not reachable"

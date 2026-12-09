@@ -433,14 +433,27 @@ main :: proc() {
       assertf(false, "Unknown arg: %v", next_arg)
     }
   }
+  first_arg := ""
   args: strings.Builder
+  rest_args: strings.Builder
   if len(os.args) > arg_i {
-    fmt.sbprint(&args, os.args[arg_i])
-    for arg in os.args[arg_i + 1:] {fmt.sbprintf(&args, " %v", arg)}
+    first_arg = os.args[arg_i]
+    fmt.sbprintf(&args, "%v", first_arg)
+    for arg in os.args[arg_i + 1:] {
+      fmt.sbprintf(&args, " %v", arg)
+    }
+    if len(os.args) > arg_i + 1 {
+      fmt.sbprintf(&rest_args, "%v", os.args[arg_i + 1])
+      for arg in os.args[arg_i + 2:] {
+        fmt.sbprintf(&rest_args, " %v", arg)
+      }
+    }
   }
   // add builtin constants
   data := InterpreterData{}
   data.variables["ARGS"] = Variable{true, strings.to_string(args)}
+  data.variables["FIRST_ARG"] = Variable{true, first_arg}
+  data.variables["REST_ARGS"] = Variable{true, strings.to_string(rest_args)}
   data.variables["OS_WINDOWS"] = Variable{true, ODIN_OS == .Windows ? 1 : 0}
   data.variables["OS_LINUX"] = Variable{true, ODIN_OS == .Linux ? 1 : 0}
   data.variables["OS_MAC"] = Variable{true, ODIN_OS == .Darwin ? 1 : 0}
