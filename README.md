@@ -45,6 +45,9 @@ bar:                // declare a runnable
   if (TERM_POWERSHELL2) echo "Powershell 2!" // execute command only if user has powershell 2 (`pwsh`)
 ```
 
+## Dev
+- Build with `odin run src -out:ice-debug.exe -- release`.
+
 ## Todo list (do we need any of these?)
 - Print error line on error
 - custom flags before `<option_name>` as `foo :: flag`
