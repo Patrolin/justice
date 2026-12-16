@@ -8,7 +8,7 @@ release:
   BUILD :: "odin build src -define:VERSION=$version -vet $$FLAGS"
   $$BUILD -out:ice.exe
   wsl sh -c "$$BUILD -out:ice-linux-x64"
-test-args:
+test-args: // ice test-args -define:FILE_PATH="../../songs/PrototypeRaptor - Still Waiting.wav"
   echo "ARGS: $$ARGS"
   echo "$$FIRST_ARG -- $$REST_ARGS"
 test-fail:
