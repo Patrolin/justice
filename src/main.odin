@@ -413,8 +413,9 @@ main :: proc() {
   fail_on_missing_env_file := false
   env_file_name := ".env"
   selected_runnable_name := ""
-  for arg_i < len(os.args) {
-    next_arg := os.args[arg_i]
+  os_args := get_command_line_args()
+  for arg_i < len(os_args) {
+    next_arg := os_args[arg_i]
     if strings.starts_with(next_arg, "-") {
       if strings.starts_with(next_arg, "-env:") {
         env_file_name = strings.concatenate({".env.", next_arg[5:]})
@@ -435,15 +436,15 @@ main :: proc() {
   first_arg := ""
   args: strings.Builder
   rest_args: strings.Builder
-  if len(os.args) > arg_i {
-    first_arg = os.args[arg_i]
+  if len(os_args) > arg_i {
+    first_arg = os_args[arg_i]
     fmt.sbprintf(&args, "%v", first_arg)
-    for arg in os.args[arg_i + 1:] {
+    for arg in os_args[arg_i + 1:] {
       fmt.sbprintf(&args, " %v", arg)
     }
-    if len(os.args) > arg_i + 1 {
-      fmt.sbprintf(&rest_args, "%v", os.args[arg_i + 1])
-      for arg in os.args[arg_i + 2:] {
+    if len(os_args) > arg_i + 1 {
+      fmt.sbprintf(&rest_args, "%v", os_args[arg_i + 1])
+      for arg in os_args[arg_i + 2:] {
         fmt.sbprintf(&rest_args, " %v", arg)
       }
     }
