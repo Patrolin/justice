@@ -8,9 +8,13 @@ release:
   BUILD :: "odin build src -define:VERSION=$version -vet $$FLAGS"
   $$BUILD -out:ice.exe
   wsl sh -c "$$BUILD -out:ice-linux-x64"
-test-args: // ice test-args -define:FILE_PATH="../../songs/PrototypeRaptor - Still Waiting.wav"
+test-args: // ice test-args foo bar
   echo "ARGS: $$ARGS"
   echo "$$FIRST_ARG -- $$REST_ARGS"
+test-args-spaces:
+  // ice test-args-define -define:FILE_PATH="songs/name with spaces.wav"
+  // ice test-args-define "-define:FILE_PATH=songs/name with spaces.wav"
+  echo $$ARGS
 test-fail:
   ./fail.ps1
   echo "not reachable"
