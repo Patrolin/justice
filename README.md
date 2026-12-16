@@ -14,7 +14,7 @@ release:
 
 - `ice` - print version and runnable options
 - `ice <option_name>` - run the selected option
-- `ice <option_name> -- args` - run the selected option with `ARGS :: "args"`
+- `ice <option_name> <args>` - run the selected option with `ARGS :: "<args>"`
 - `ice -env:<env_name> <option_name>` - run the selected option with env variables from the `.env.<env_name>` file
 - `ice -p` - print variables from the default `.env` file
 - `ice -p -env:<env_name>` - print variables from the `.env.<env_name>` file
@@ -47,8 +47,7 @@ bar:                // declare a runnable
 
 ## Todo list (do we need any of these?)
 - Print error line on error
+- custom flags before `<option_name>` as `foo :: flag`
 - builtin `EXE(string)` -> add ".exe" suffix on windows?
-- `params()` builtin for bools
-- `args += "-foo -bar"` to append arguments into a variable with implicit spaces
 - ability to run substeps via `! step`
 - builtin functions for cleaning dirs safely

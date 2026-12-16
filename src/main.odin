@@ -415,22 +415,21 @@ main :: proc() {
   selected_runnable_name := ""
   for arg_i < len(os.args) {
     next_arg := os.args[arg_i]
-    if strings.starts_with(next_arg, "-env:") {
-      env_file_name = strings.concatenate({".env.", next_arg[5:]})
-      fail_on_missing_env_file = true
-      arg_i += 1
-    } else if next_arg == "-p" {
-      print_env_vars = true
-      arg_i += 1
-    } else if selected_runnable_name == "" {
+    if strings.starts_with(next_arg, "-") {
+      if strings.starts_with(next_arg, "-env:") {
+        env_file_name = strings.concatenate({".env.", next_arg[5:]})
+        fail_on_missing_env_file = true
+        arg_i += 1
+      } else if next_arg == "-p" {
+        print_env_vars = true
+        arg_i += 1
+      } else {
+        assertf(false, "Unknown arg: %v", next_arg)
+      }
+    } else {
       selected_runnable_name = next_arg
       arg_i += 1
-      continue
-    } else if next_arg == "--" {
-      arg_i += 1
       break
-    } else {
-      assertf(false, "Unknown arg: %v", next_arg)
     }
   }
   first_arg := ""
