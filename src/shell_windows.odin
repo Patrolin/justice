@@ -6,7 +6,7 @@ import "lib"
 
 win_get_command_line_args :: proc(allocator := context.temp_allocator) -> []string {
   when ODIN_OS == .Windows {
-    // get command line string
+    // get command line string - NOTE: `foo"bar"zoo` comes preparsed as `foobarzoo`
     command_linew := ([^]u16)(win.GetCommandLineW())
     end := 0
     for command_linew[end] != 0 {
