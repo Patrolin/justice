@@ -417,16 +417,17 @@ main :: proc() {
   for arg_i < len(os_args) {
     next_arg := os_args[arg_i]
     if strings.starts_with(next_arg, "-") {
-      if strings.starts_with(next_arg, "-env:") {
+      if len(next_arg) >= 2 && next_arg[1] == '/' {
+        /* noop */
+      } else if strings.starts_with(next_arg, "-env:") {
         env_file_name = strings.concatenate({".env.", next_arg[5:]})
         fail_on_missing_env_file = true
-        arg_i += 1
       } else if next_arg == "-p" {
         print_env_vars = true
-        arg_i += 1
       } else {
         assertf(false, "Unknown arg: %v", next_arg)
       }
+      arg_i += 1
     } else {
       selected_runnable_name = next_arg
       arg_i += 1
