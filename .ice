@@ -38,6 +38,7 @@ test-args:
   Foo := arg
   Bar := arg
   echo "Foo: $$Foo, Bar: $$Bar"
+  Baz := Foo + 1
 test-unicode:
   echo "á"
 test-int:

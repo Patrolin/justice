@@ -677,6 +677,15 @@ expand_string :: proc(str: string, variables: Variables) -> string {
   }
   return strings.to_string(sb)
 }
+get_variable_type :: proc(value: VariableValue) -> string {
+  switch v in value {
+  case int:
+    return "int"
+  case string:
+    return "string"
+  }
+  unimplemented()
+}
 eval_expression :: proc(node: ^lib.ASTNode, data: ^InterpreterData, default_to_empty_str: bool, variable_name: string) -> VariableValue {
   #partial switch TokenType(node.type) {
   case .Int:
@@ -685,25 +694,43 @@ eval_expression :: proc(node: ^lib.ASTNode, data: ^InterpreterData, default_to_e
     string_ptr := (^string)(node.user_data)
     return string_ptr^
   case .BitAnd:
-    left, left_is_int := eval_expression(node.left, data, default_to_empty_str, "").(int)
-    right, right_is_int := eval_expression(node.right, data, default_to_empty_str, "").(int)
+    left := eval_expression(node.left, data, default_to_empty_str, "")
+    right := eval_expression(node.right, data, default_to_empty_str, "")
+    l, left_is_int := left.(int)
+    r, right_is_int := right.(int)
     assertf(left_is_int && right_is_int, "Unsupported operator & between %v and %v", left, right)
-    return left & right
+    return l & r
   case .BitOr:
-    left, left_is_int := eval_expression(node.left, data, default_to_empty_str, "").(int)
-    right, right_is_int := eval_expression(node.right, data, default_to_empty_str, "").(int)
+    left := eval_expression(node.left, data, default_to_empty_str, "")
+    right := eval_expression(node.right, data, default_to_empty_str, "")
+    l, left_is_int := left.(int)
+    r, right_is_int := right.(int)
     assertf(left_is_int && right_is_int, "Unsupported operator | between %v and %v", left, right)
-    return left | right
+    return l | r
   case .Plus:
-    left, left_is_int := eval_expression(node.left, data, default_to_empty_str, "").(int)
-    right, right_is_int := eval_expression(node.right, data, default_to_empty_str, "").(int)
-    assertf(left_is_int && right_is_int, "Unsupported operator + between %v and %v", left, right)
-    return left + right
+    left := eval_expression(node.left, data, default_to_empty_str, "")
+    right := eval_expression(node.right, data, default_to_empty_str, "")
+    switch l in left {
+    case int:
+      r, r_is_int := right.(int)
+      if r_is_int {
+        return l + r
+      }
+    case string:
+      r, r_is_string := right.(string)
+      if r_is_string {
+        str, _ := strings.concatenate({l, r})
+        return str
+      }
+    }
+    assertf(false, "Unsupported operator + between %v(%v) and %v(%v)", get_variable_type(left), left, get_variable_type(right), right)
   case .Minus:
-    left, left_is_int := eval_expression(node.left, data, default_to_empty_str, "").(int)
-    right, right_is_int := eval_expression(node.right, data, default_to_empty_str, "").(int)
+    left := eval_expression(node.left, data, default_to_empty_str, "")
+    right := eval_expression(node.right, data, default_to_empty_str, "")
+    l, left_is_int := left.(int)
+    r, right_is_int := right.(int)
     assertf(left_is_int && right_is_int, "Unsupported operator - between %v and %v", left, right)
-    return left - right
+    return l - r
   case .LogicalAnd:
     left := eval_expression_as_bool(node.left, data, default_to_empty_str, "")
     right := eval_expression_as_bool(node.right, data, default_to_empty_str, "")
