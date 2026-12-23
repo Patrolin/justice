@@ -38,7 +38,7 @@ test-args:
   Foo := arg
   Bar := arg
   echo "Foo: $$Foo, Bar: $$Bar"
-  Baz := Foo + 1
+  Baz := Foo + 1 // Error: Unsupported operator + between string(1) and int(1)
 test-unicode:
   echo "á"
 test-int:

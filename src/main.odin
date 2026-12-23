@@ -698,14 +698,14 @@ eval_expression :: proc(node: ^lib.ASTNode, data: ^InterpreterData, default_to_e
     right := eval_expression(node.right, data, default_to_empty_str, "")
     l, left_is_int := left.(int)
     r, right_is_int := right.(int)
-    assertf(left_is_int && right_is_int, "Unsupported operator & between %v and %v", left, right)
+    assertf(left_is_int && right_is_int, "Error: Unsupported operator & between %v and %v", left, right)
     return l & r
   case .BitOr:
     left := eval_expression(node.left, data, default_to_empty_str, "")
     right := eval_expression(node.right, data, default_to_empty_str, "")
     l, left_is_int := left.(int)
     r, right_is_int := right.(int)
-    assertf(left_is_int && right_is_int, "Unsupported operator | between %v and %v", left, right)
+    assertf(left_is_int && right_is_int, "Error: Unsupported operator | between %v and %v", left, right)
     return l | r
   case .Plus:
     left := eval_expression(node.left, data, default_to_empty_str, "")
@@ -723,13 +723,20 @@ eval_expression :: proc(node: ^lib.ASTNode, data: ^InterpreterData, default_to_e
         return str
       }
     }
-    assertf(false, "Unsupported operator + between %v(%v) and %v(%v)", get_variable_type(left), left, get_variable_type(right), right)
+    assertf(
+      false,
+      "Error: Unsupported operator + between %v(%v) and %v(%v)",
+      get_variable_type(left),
+      left,
+      get_variable_type(right),
+      right,
+    )
   case .Minus:
     left := eval_expression(node.left, data, default_to_empty_str, "")
     right := eval_expression(node.right, data, default_to_empty_str, "")
     l, left_is_int := left.(int)
     r, right_is_int := right.(int)
-    assertf(left_is_int && right_is_int, "Unsupported operator - between %v and %v", left, right)
+    assertf(left_is_int && right_is_int, "Error: Unsupported operator - between %v and %v", left, right)
     return l - r
   case .LogicalAnd:
     left := eval_expression_as_bool(node.left, data, default_to_empty_str, "")
