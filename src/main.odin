@@ -692,7 +692,7 @@ eval_expression :: proc(node: ^lib.ASTNode, data: ^InterpreterData, default_to_e
     return int(node.user_data)
   case .String:
     string_ptr := (^string)(node.user_data)
-    return string_ptr^
+    return expand_string(string_ptr^, data.variables)
   case .BitAnd:
     left := eval_expression(node.left, data, default_to_empty_str, "")
     right := eval_expression(node.right, data, default_to_empty_str, "")

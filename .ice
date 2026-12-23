@@ -34,11 +34,14 @@ test-variable:
   x := "1"
   x := "$$x 2" // redeclare to update the variable
   echo "$$x"
-test-args:
-  Foo := arg
-  Bar := arg
-  echo "Foo: $$Foo, Bar: $$Bar"
-  Baz := Foo + 1 // Error: Unsupported operator + between string(1) and int(1)
+test-args: // ice test-args Foo 16
+  FileName := arg
+  Samplerate := arg
+  Dest := "$$FileName" + "_" + "$$Samplerate"
+  echo $$Dest
+  echo "$$FileName_$$Samplerate" // Error: Undeclared variable 'FileName_'
+test-plus:
+  Baz := "1" + 2 // Error: Unsupported operator + between string(1) and int(1)
 test-unicode:
   echo "á"
 test-int:
