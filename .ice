@@ -35,7 +35,7 @@ test-variable:
   x := "$$x 2" // redeclare to update the variable
   echo "$$x"
 test-args: // ice test-args Foo 16
-  FileName := arg
+  FileName :: arg
   Samplerate := arg
   Dest := "$$FileName" + "_" + "$$Samplerate"
   echo $$Dest
