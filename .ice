@@ -34,6 +34,10 @@ test-variable:
   x := "1"
   x := "$$x 2" // redeclare to update the variable
   echo "$$x"
+test-args:
+  Foo := arg
+  Bar := arg
+  echo "Foo: $$Foo, Bar: $$Bar"
 test-unicode:
   echo "á"
 test-int:

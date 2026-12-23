@@ -21,17 +21,18 @@ release:
 
 ## Features
 ```
-COMMAND :: "echo"   // declare a constant
-values := "foo bar" // declare a variable
+COMMAND :: "echo"   // declare constant
+values := "foo bar" // declare variable
 $var := "0.3"       // set an environment variable
-bar:                // declare a runnable
-  echo "var: $var"   // run a command using an environment variable
-  echo $$ARGS        // run a command using the rest of the commandline arguments
+bar:                // declare runnable
+  FileName :: arg   // declare positional argument
+  echo "var: $var"   // run command using an environment variable
+  echo $$ARGS        // run command using the rest of the commandline arguments
   echo "$$FIRST_ARG -- $$REST_ARGS" // split arguments
-  $$COMMAND $$values // run a command using variables
-  ? command          // run a command, and continue even if it fails
-  FOO :: "hello\nworld" // declare a string, evaluating escape chars (\t\n\v\f\r)
-  BAR :: 'hello\nworld' // declare a string, preserving escape chars
+  $$COMMAND $$values // run command using variables
+  ? command          // run command, and continue even if it fails
+  FOO :: "hello\nworld" // declare string, evaluating escape chars (\t\n\v\f\r)
+  BAR :: 'hello\nworld' // declare string, preserving escape chars
   echo $var             // paste the environment variable directly
   echo "$"var"          // format the name of an environment variable for " strings
   echo '$'var'          // format the environment variable for ' strings
@@ -54,3 +55,4 @@ bar:                // declare a runnable
 - builtin `EXE(string)` -> add ".exe" suffix on windows?
 - ability to run substeps via `! step`
 - builtin functions for cleaning dirs safely
+ARG_0, ARG_1

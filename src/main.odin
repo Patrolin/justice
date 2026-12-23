@@ -28,6 +28,7 @@ TokenType :: enum {
   // values
   Int,
   String,
+  StringArg,
   Name,
   Command,
   OptionalCommand,
@@ -239,7 +240,11 @@ parse_ice :: proc(
     if parent_node_is_expression(parent_node) {
       j := lib.index_after_ascii(parser.str, i + 1, VARIABLE_CONTINUE_CHARS)
       token.slice = parser.str[i:j]
-      token.type = int(TokenType.Name)
+      if token.slice == "arg" {
+        token.type = int(TokenType.StringArg)
+      } else {
+        token.type = int(TokenType.Name)
+      }
       op_type = lib.OpType.Value
       return
     }
@@ -376,6 +381,8 @@ assertf :: proc(condition: bool, format: string, args: ..any, loc := #caller_loc
 
 // interpreter
 InterpreterData :: struct {
+  args:              [dynamic]string,
+  next_arg_index:    int,
   variables:         Variables,
   working_directory: string,
   terminal:          ShellType,
@@ -407,7 +414,7 @@ main :: proc() {
     runnables_map[name] = code
     append(&runnables_list, name)
   }
-  // parse the args
+  // parse ice args
   arg_i := 1
   print_env_vars := false
   fail_on_missing_env_file := false
@@ -434,33 +441,41 @@ main :: proc() {
       break
     }
   }
+  // parse command args
+  data := InterpreterData{}
   first_arg := ""
-  args: strings.Builder
   rest_args: strings.Builder
-  if len(os_args) > arg_i {
+  args: strings.Builder
+  if arg_i < len(os_args) {
+    // `FIRST_ARG`
     first_arg = os_args[arg_i]
-    fmt.sbprintf(&args, "%v", first_arg)
-    for arg in os_args[arg_i + 1:] {
-      fmt.sbprintf(&args, " %v", arg)
-    }
-    if len(os_args) > arg_i + 1 {
+    // `REST_ARGS`
+    if arg_i + 1 < len(os_args) {
       fmt.sbprintf(&rest_args, "%v", os_args[arg_i + 1])
       for arg in os_args[arg_i + 2:] {
         fmt.sbprintf(&rest_args, " %v", arg)
       }
     }
+    // `ARGS`
+    fmt.sbprintf(&args, "%v", first_arg)
+    for arg in os_args[arg_i + 1:] {
+      fmt.sbprintf(&args, " %v", arg)
+    }
   }
-  // add builtin constants
-  data := InterpreterData{}
-  data.variables["ARGS"] = Variable{true, strings.to_string(args)}
+  // `foo :: arg`
+  for arg in os_args[arg_i:] {
+    append(&data.args, arg)
+  }
   data.variables["FIRST_ARG"] = Variable{true, first_arg}
   data.variables["REST_ARGS"] = Variable{true, strings.to_string(rest_args)}
+  data.variables["ARGS"] = Variable{true, strings.to_string(args)}
+  // add OS constants
   data.variables["OS_WINDOWS"] = Variable{true, ODIN_OS == .Windows ? 1 : 0}
   data.variables["OS_LINUX"] = Variable{true, ODIN_OS == .Linux ? 1 : 0}
   data.variables["OS_MAC"] = Variable{true, ODIN_OS == .Darwin ? 1 : 0}
   OS_IS_BSD :: ODIN_OS == .FreeBSD || ODIN_OS == .OpenBSD || ODIN_OS == .NetBSD
   data.variables["OS_BSD"] = Variable{true, OS_IS_BSD ? 1 : 0}
-  // get terminal
+  // add terminal constants
   data.terminal = get_shell_type()
   data.variables["TERM_POWERSHELL1"] = Variable{true, int(data.terminal == .Powershell1)}
   data.variables["TERM_POWERSHELL2"] = Variable{true, int(data.terminal == .Powershell2)}
@@ -662,7 +677,7 @@ expand_string :: proc(str: string, variables: Variables) -> string {
   }
   return strings.to_string(sb)
 }
-eval_expression :: proc(node: ^lib.ASTNode, data: ^InterpreterData) -> VariableValue {
+eval_expression :: proc(node: ^lib.ASTNode, data: ^InterpreterData, default_to_empty_str: bool, variable_name: string) -> VariableValue {
   #partial switch TokenType(node.type) {
   case .Int:
     return int(node.user_data)
@@ -670,47 +685,64 @@ eval_expression :: proc(node: ^lib.ASTNode, data: ^InterpreterData) -> VariableV
     string_ptr := (^string)(node.user_data)
     return string_ptr^
   case .BitAnd:
-    left, left_is_int := eval_expression(node.left, data).(int)
-    right, right_is_int := eval_expression(node.right, data).(int)
+    left, left_is_int := eval_expression(node.left, data, default_to_empty_str, "").(int)
+    right, right_is_int := eval_expression(node.right, data, default_to_empty_str, "").(int)
     assertf(left_is_int && right_is_int, "Unsupported operator & between %v and %v", left, right)
     return left & right
   case .BitOr:
-    left, left_is_int := eval_expression(node.left, data).(int)
-    right, right_is_int := eval_expression(node.right, data).(int)
+    left, left_is_int := eval_expression(node.left, data, default_to_empty_str, "").(int)
+    right, right_is_int := eval_expression(node.right, data, default_to_empty_str, "").(int)
     assertf(left_is_int && right_is_int, "Unsupported operator | between %v and %v", left, right)
     return left | right
   case .Plus:
-    left, left_is_int := eval_expression(node.left, data).(int)
-    right, right_is_int := eval_expression(node.right, data).(int)
+    left, left_is_int := eval_expression(node.left, data, default_to_empty_str, "").(int)
+    right, right_is_int := eval_expression(node.right, data, default_to_empty_str, "").(int)
     assertf(left_is_int && right_is_int, "Unsupported operator + between %v and %v", left, right)
     return left + right
   case .Minus:
-    left, left_is_int := eval_expression(node.left, data).(int)
-    right, right_is_int := eval_expression(node.right, data).(int)
+    left, left_is_int := eval_expression(node.left, data, default_to_empty_str, "").(int)
+    right, right_is_int := eval_expression(node.right, data, default_to_empty_str, "").(int)
     assertf(left_is_int && right_is_int, "Unsupported operator - between %v and %v", left, right)
     return left - right
   case .LogicalAnd:
-    left := eval_expression_as_bool(node.left, data)
-    right := eval_expression_as_bool(node.right, data)
+    left := eval_expression_as_bool(node.left, data, default_to_empty_str, "")
+    right := eval_expression_as_bool(node.right, data, default_to_empty_str, "")
     return int(left && right)
   case .LogicalOr:
-    left := eval_expression_as_bool(node.left, data)
-    right := eval_expression_as_bool(node.right, data)
+    left := eval_expression_as_bool(node.left, data, default_to_empty_str, "")
+    right := eval_expression_as_bool(node.right, data, default_to_empty_str, "")
     return int(left || right)
   case .LogicalNot:
-    left := eval_expression_as_bool(node.left, data)
+    left := eval_expression_as_bool(node.left, data, default_to_empty_str, variable_name)
     return int(!left)
+  case .StringArg:
+    if data.next_arg_index < len(data.args) {
+      arg := data.args[data.next_arg_index]
+      data.next_arg_index += 1
+      return arg
+    } else {
+      if variable_name != "" {
+        assertf(false, "Error: Missing argument: %v", variable_name)
+      } else {
+        assertf(false, "Error: Missing positional argument")
+      }
+    }
   case .Name:
     name := node.slice
     value, variable_exists := data.variables[name]
-    assertf(variable_exists, "Variable is not defined: %v", name)
-    return value.value
+    if variable_exists {
+      return value.value
+    } else if default_to_empty_str {
+      return ""
+    } else {
+      assertf(false, "Error: Variable is not defined: %v", name)
+    }
   }
-  assertf(false, "Unsupported expression type: %v", TokenType(node.type))
+  assertf(false, "Unimplemented: Unsupported expression type: %v", TokenType(node.type))
   return 0
 }
-eval_expression_as_bool :: proc(node: ^lib.ASTNode, data: ^InterpreterData) -> bool {
-  value := eval_expression(node, data)
+eval_expression_as_bool :: proc(node: ^lib.ASTNode, data: ^InterpreterData, default_to_empty_str: bool, variable_name: string) -> bool {
+  value := eval_expression(node, data, default_to_empty_str, variable_name)
   switch v in value {
   case int:
     return v != 0
@@ -739,7 +771,7 @@ run_interpreter :: proc(parent: ^lib.ASTNode, data: ^InterpreterData) {
             assertf(false, "Error: Cannot redeclare constant '%v'", name)
           }
         }
-        value := eval_expression(node.right, data)
+        value := eval_expression(node.right, data, false, name)
         switch v in value {
         case int:
           data.variables[name] = {variable_readonly, v}
@@ -747,14 +779,7 @@ run_interpreter :: proc(parent: ^lib.ASTNode, data: ^InterpreterData) {
           data.variables[name] = {variable_readonly, expand_string(v, data.variables)}
         }
       case .IfStatement:
-        condition_value := eval_expression(node.left, data)
-        condition: bool
-        switch v in condition_value {
-        case int:
-          condition = v != 0
-        case string:
-          condition = v != ""
-        }
+        condition := eval_expression_as_bool(node.left, data, true, "")
         if !condition {return}
         then_statement := node.right
         assertf(
