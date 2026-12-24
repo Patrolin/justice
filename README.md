@@ -26,10 +26,11 @@ values := "foo bar" // declare string variable
 $var := "0.3"       // set an environment variable (implicitly passed to all subsequent commands)
 
 bar:                      // declare runnable
+  echo hi                 // run command
   echo "values: $$values" // run command using a variable
   echo "var: $var"        // run command using an environment variable
   $$COMMAND $$values      // run command using variables
-  ? echo hi               // run command, and continue even if it fails
+  ? exit 1                // run command, and continue even if it fails
 
   /* Run a command with positional arguments */
   echo $$ARGS

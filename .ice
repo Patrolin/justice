@@ -8,6 +8,12 @@ release:
   BUILD :: "odin build src -define:VERSION=$version -vet $$FLAGS"
   $$BUILD -out:ice.exe
   wsl sh -c "$$BUILD -out:ice-linux-x64"
+test-fail:
+  ./fail.ps1
+  echo "not reachable"
+test-continue:
+  ? ./fail.ps1
+  echo "continued"
 test-args: // ice test-args foo bar
   echo "ARGS: $$ARGS"
   echo "$$FIRST_ARG -- $$REST_ARGS"
@@ -21,12 +27,6 @@ test-pos-args: // ice test-pos-args Foo 16
   Dest := "$$FileName" + "_" + "$$Samplerate"
   echo $$Dest
   echo "$$FileName_$$Samplerate" // Error: Undeclared variable 'FileName_'
-test-fail:
-  ./fail.ps1
-  echo "not reachable"
-test-continue:
-  ? ./fail.ps1
-  echo "continued"
 test-env: // ice test-env -env:example
   echo $version
   echo $foo
