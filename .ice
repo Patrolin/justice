@@ -1,11 +1,11 @@
 // bootstrap:
 /* odin run src -out:ice-debug.exe -- release */
-FLAGS :: "-o:size"
+ODIN_FLAGS :: "-o:size"
 
 run:
-  odin run src -out:ice-debug.exe -define:VERSION=debug $$FLAGS -- $$ARGS
+  odin run src -out:ice-debug.exe -define:VERSION=debug $$ODIN_FLAGS -- $$ARGS
 release:
-  BUILD :: "odin build src -define:VERSION=$version -vet $$FLAGS"
+  BUILD :: "odin build src -define:VERSION=$version -vet $$ODIN_FLAGS"
   $$BUILD -out:ice.exe
   wsl sh -c "$$BUILD -out:ice-linux-x64"
 test-optional:
