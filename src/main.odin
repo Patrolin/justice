@@ -549,9 +549,9 @@ main :: proc() {
     for runnable_name in runnables_list {
       sb := strings.builder_make()
       fmt.sbprintf(&sb, "- ice %v", runnable_name)
-      get_runnable_args(&sb, setup)
+      get_named_positional_args(&sb, setup)
       runnable := runnables_map[runnable_name]
-      get_runnable_args(&sb, runnable)
+      get_named_positional_args(&sb, runnable)
       fmt.println(strings.to_string(sb))
     }
     if print_env_vars {
@@ -568,7 +568,7 @@ main :: proc() {
   assertf(runnable_exists, "Runnable '%v' does not exist.", selected_runnable_name)
   run_interpreter(selected_runnable, &data)
 }
-get_runnable_args :: proc(sb: ^strings.Builder, node: ^lib.ASTNode) {
+get_named_positional_args :: proc(sb: ^strings.Builder, node: ^lib.ASTNode) {
   walk_ast_lines(node, sb, proc(node: ^lib.ASTNode, sb: ^strings.Builder) {
     #partial switch TokenType(node.type) {
     case .DeclareConstant, .DeclareAssignment:
