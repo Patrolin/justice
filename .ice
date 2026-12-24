@@ -43,7 +43,7 @@ test-variable:
 test-plus:
   Baz := "1" + 2 // Error: Unsupported operator + between string(1) and int(1)
 test-unicode:
-  echo "á"
+  echo "Л"
 test-int:
   $FOO := 0
   echo "$FOO"
