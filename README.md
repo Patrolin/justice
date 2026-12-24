@@ -29,7 +29,7 @@ bar:                      // declare runnable
   echo "values: $$values" // run command using a variable
   echo "var: $var"        // run command using an environment variable
   $$COMMAND $$values      // run command using variables
-  ? command               // run command, and continue even if it fails
+  ? echo hi               // run command, and continue even if it fails
 
   /* Run a command with positional arguments */
   echo $$ARGS
