@@ -64,7 +64,6 @@ bar:                      // declare runnable
 
 ## Todo list (do we need any of these?)
 - custom flags before `<runnable>` as `foo :: flag`
-- print usage of runnable with args and flags with `ice`
 - Print error line on error
 - builtin `EXE(string)` -> add ".exe" suffix on windows?
 - ability to run substeps via `! step`
