@@ -93,16 +93,13 @@ test-powershell-vars:
   $foo:bar :: "2"
   echo $foo:bar
 test-os:
-  echo "OS_WINDOWS: $$OS_WINDOWS"
-  echo "OS_LINUX: $$OS_LINUX"
-  echo "OS_MAC: $$OS_MAC"
-  echo "OS_BSD: $$OS_BSD"
-  OS_UNIX :: OS_LINUX | OS_MAC || OS_BSD
-  echo "OS_UNIX: $$OS_UNIX"
-  OS_NOT_WINDOWS :: !OS_WINDOWS
-  echo "OS_NOT_WINDOWS: $$OS_NOT_WINDOWS"
+  echo "OS_WINDOWS: $$OS_WINDOWS, OS_LINUX: $$OS_LINUX, OS_MAC: $$OS_MAC, OS_BSD: $$OS_BSD"
+  IS_UNIX :: OS_LINUX | OS_MAC || OS_BSD
+  NOT_WINDOWS :: !OS_WINDOWS
+  echo "OS_LINUX | OS_MAC || OS_BSD: $$IS_UNIX, !OS_WINDOWS: $$NOT_WINDOWS"
   if (OS_WINDOWS) echo "Windows!"
   if (OS_LINUX) echo "Linux!"
+  if (IS_UNIX) echo "Unix!"
   if (!OS_WINDOWS) echo "Not Windows!"
 test-terminal:
   if (TERM_POWERSHELL1) echo "Powershell v1"
