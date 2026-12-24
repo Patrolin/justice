@@ -21,16 +21,32 @@ release:
 
 ## Features
 ```
-COMMAND :: "echo"   // declare constant
-values := "foo bar" // declare variable
-$var := "0.3"       // set an environment variable
-bar:                // declare runnable
-  FileName :: arg   // declare named positional argument
-  echo "var: $var"   // run command using an environment variable
-  echo $$ARGS        // run command using the rest of the commandline arguments
-  echo "$$FIRST_ARG -- $$REST_ARGS" // split arguments
-  $$COMMAND $$values // run command using variables
-  ? command          // run command, and continue even if it fails
+COMMAND :: "echo"   // declare string constant
+values := "foo bar" // declare string variable
+$var := "0.3"       // set an environment variable (implicitly passed to all subsequent commands)
+
+bar:                      // declare runnable
+  echo "values: $$values" // run command using a variable
+  echo "var: $var"        // run command using an environment variable
+  $$COMMAND $$values      // run command using variables
+  ? command               // run command, and continue even if it fails
+
+  /* Run a command with positional arguments */
+  echo $$ARGS
+  echo "$$FIRST_ARG -- $$REST_ARGS"
+
+  /* Run a command with named positional arguments */
+  FileName :: arg
+  echo "FileName: $$FileName"
+
+  /* Switch based on OS */
+  if (OS_WINDOWS) echo "Windows!"   // execute command only on Windows
+  if (OS_LINUX) echo "Linux!"       // execute command only on Linux
+
+  /* Switch based on terminal */
+  if (TERM_POWERSHELL2) echo "Powershell 2!" // execute command only if user has powershell 2 (`pwsh`)
+
+  /* String formatting */
   FOO :: "hello\nworld" // declare string, evaluating escape chars (\t\n\v\f\r)
   BAR :: 'hello\nworld' // declare string, preserving escape chars
   echo $var             // paste the environment variable directly
@@ -41,9 +57,6 @@ bar:                // declare runnable
   echo '$$'var'         // format the variable for ' strings
   VAR_ESCAPED :: "$'var"            // escape for inner ' string
   echo "$$$"VAR = '$$"VAR_ESCAPED'" // print name and value and escape for outer " string
-  if (OS_WINDOWS) echo "Windows!"   // execute command only on Windows
-  if (OS_LINUX) echo "Linux!"       // execute command only on Linux
-  if (TERM_POWERSHELL2) echo "Powershell 2!" // execute command only if user has powershell 2 (`pwsh`)
 ```
 
 ## Dev
