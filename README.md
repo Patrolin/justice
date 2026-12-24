@@ -33,11 +33,12 @@ bar:                      // declare runnable
 
   /* Run command with positional arguments */
   echo $$ARGS
-  echo "$$FIRST_ARG -- $$REST_ARGS"
+  odin $$FIRST_ARG -o:size $$REST_ARGS
 
   /* Run command with named positional arguments */
   FileName :: arg
-  echo "FileName: $$FileName"
+  Extension :: arg
+  ffmpeg -i songs/$$FileName.$$Extension songs/$$FileName.wav
 
   /* Run command, and continue even if it fails */
   ? exit 1
