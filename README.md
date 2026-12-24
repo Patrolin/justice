@@ -30,15 +30,17 @@ bar:                      // declare runnable
   echo "values: $$values" // run command using a variable
   echo "var: $var"        // run command using an environment variable
   $$MY_ECHO $$values      // run command using variables
-  ? exit 1                // run command, and continue even if it fails
 
-  /* Run a command with positional arguments */
+  /* Run command with positional arguments */
   echo $$ARGS
   echo "$$FIRST_ARG -- $$REST_ARGS"
 
-  /* Run a command with named positional arguments */
+  /* Run command with named positional arguments */
   FileName :: arg
   echo "FileName: $$FileName"
+
+  /* Run command, and continue even if it fails */
+  ? exit 1
 
   /* Switch based on OS */
   if (OS_WINDOWS) echo "Windows!"   // execute command only on Windows
