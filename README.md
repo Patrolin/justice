@@ -50,8 +50,9 @@ bar:                // declare runnable
 - Build with `odin run src -out:ice-debug.exe -- release`.
 
 ## Todo list (do we need any of these?)
-- Print error line on error
 - custom flags before `<option_name>` as `foo :: flag`
+- print usage of runnable with args and flags with `ice`
+- Print error line on error
 - builtin `EXE(string)` -> add ".exe" suffix on windows?
 - ability to run substeps via `! step`
 - builtin functions for cleaning dirs safely
