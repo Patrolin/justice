@@ -56,4 +56,3 @@ bar:                // declare runnable
 - builtin `EXE(string)` -> add ".exe" suffix on windows?
 - ability to run substeps via `! step`
 - builtin functions for cleaning dirs safely
-ARG_0, ARG_1
