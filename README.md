@@ -3,7 +3,7 @@ Ice is an OS-agnostic build system with basic scripting funcionality.
 
 ## Usage
 Create a `.ice` file in your project root with some runnable options:
-```c
+```
 run:
   odin run src -out:ice-debug.exe -- $$ARGS
 release:
