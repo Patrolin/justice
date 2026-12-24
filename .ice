@@ -24,7 +24,7 @@ test-args-spaces:
 test-pos-args: // ice test-pos-args Foo 16
   FileName :: arg
   Samplerate := arg
-  Dest := "$$FileName" + "_" + "$$Samplerate"
+  Dest := "$$FileName" + "_$$Samplerate"
   echo $$Dest
   echo "$$FileName_$$Samplerate" // Error: Undeclared variable 'FileName_'
 test-env: // ice test-env -env:example

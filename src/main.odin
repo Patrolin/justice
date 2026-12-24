@@ -448,6 +448,7 @@ main :: proc() {
   rest_args: strings.Builder
   args: strings.Builder
   if arg_i < len(os_args) {
+    // TODO: remove `FIRST_ARG`, `REST_ARGS`, and just have `SrcFile :: arg`, `REST_ARGS` visible in `ice`
     // `FIRST_ARG`
     first_arg = os_args[arg_i]
     // `REST_ARGS`
