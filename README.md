@@ -13,9 +13,9 @@ release:
 ```
 
 - `ice` - print version and runnable options
-- `ice <option_name>` - run the selected option
-- `ice <option_name> <args>` - run the selected option with `ARGS :: "<args>"`
-- `ice -env:<env_name> <option_name>` - run the selected option with env variables from the `.env.<env_name>` file
+- `ice <runnable>` - run the selected option
+- `ice <runnable> <args>` - run the selected option with `ARGS :: "<args>"`
+- `ice -env:<env_name> <runnable>` - run the selected option with env variables from the `.env.<env_name>` file
 - `ice -p` - print variables from the default `.env` file
 - `ice -p -env:<env_name>` - print variables from the `.env.<env_name>` file
 
@@ -50,7 +50,7 @@ bar:                // declare runnable
 - Build with `odin run src -out:ice-debug.exe -- release`.
 
 ## Todo list (do we need any of these?)
-- custom flags before `<option_name>` as `foo :: flag`
+- custom flags before `<runnable>` as `foo :: flag`
 - print usage of runnable with args and flags with `ice`
 - Print error line on error
 - builtin `EXE(string)` -> add ".exe" suffix on windows?
