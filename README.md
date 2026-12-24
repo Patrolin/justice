@@ -25,7 +25,7 @@ COMMAND :: "echo"   // declare constant
 values := "foo bar" // declare variable
 $var := "0.3"       // set an environment variable
 bar:                // declare runnable
-  FileName :: arg   // declare positional argument
+  FileName :: arg   // declare named positional argument
   echo "var: $var"   // run command using an environment variable
   echo $$ARGS        // run command using the rest of the commandline arguments
   echo "$$FIRST_ARG -- $$REST_ARGS" // split arguments
