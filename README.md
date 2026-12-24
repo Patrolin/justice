@@ -22,8 +22,8 @@ release:
 ## Features
 ```c
 MY_ECHO :: "echo"   // declare string constant
-values := "foo bar" // declare string variable
-$var := "0.3"       // set an environment variable (implicitly passed to all subsequent commands)
+values := "foo bar" // set string variable
+$var := "0.3"       // set environment variable (implicitly passed to all subsequent commands)
 
 bar:                      // declare runnable
   echo hi                 // run command
