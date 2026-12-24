@@ -15,6 +15,12 @@ test-args-spaces:
   // ice test-args-define -define:FILE_PATH="songs/name with spaces.wav"
   // ice test-args-define "-define:FILE_PATH=songs/name with spaces.wav"
   echo $$ARGS
+test-pos-args: // ice test-args Foo 16
+  FileName :: arg
+  Samplerate := arg
+  Dest := "$$FileName" + "_" + "$$Samplerate"
+  echo $$Dest
+  echo "$$FileName_$$Samplerate" // Error: Undeclared variable 'FileName_'
 test-fail:
   ./fail.ps1
   echo "not reachable"
@@ -34,12 +40,6 @@ test-variable:
   x := "1"
   x := "$$x 2" // redeclare to update the variable
   echo "$$x"
-test-args: // ice test-args Foo 16
-  FileName :: arg
-  Samplerate := arg
-  Dest := "$$FileName" + "_" + "$$Samplerate"
-  echo $$Dest
-  echo "$$FileName_$$Samplerate" // Error: Undeclared variable 'FileName_'
 test-plus:
   Baz := "1" + 2 // Error: Unsupported operator + between string(1) and int(1)
 test-unicode:

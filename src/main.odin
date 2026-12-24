@@ -7,7 +7,7 @@ import "core:os"
 import "core:strings"
 import "lib"
 
-VERSION :: #config(VERSION, "0")
+VERSION :: #config(VERSION, "v0")
 IS_DEBUG_VERSION :: VERSION == "debug"
 
 // parser
@@ -408,11 +408,12 @@ main :: proc() {
   runnables_map: map[string]^lib.ASTNode
   runnables_list: [dynamic]string
   for curr := ast; curr != nil && curr.type == int(TokenType.Runnable); curr = curr.right {
-    name := curr.slice[:curr.user_data]
-    code := curr.right
-    if TokenType(code.type) == .Runnable {code = code.left}
-    runnables_map[name] = code
-    append(&runnables_list, name)
+    runnable_name := curr.slice[:curr.user_data]
+    runnable := curr.right
+    if TokenType(runnable.type) == .Runnable {runnable = runnable.left}
+    assertf(runnable_name not_in runnables_map, "Error: Redeclaration of runnable %v", runnable_name)
+    runnables_map[runnable_name] = runnable
+    append(&runnables_list, runnable_name)
   }
   // parse ice args
   arg_i := 1
@@ -540,10 +541,19 @@ main :: proc() {
     readonly = true,
     value    = data.working_directory,
   }
+  // get setup code
+  setup := ast.left
   // print help text
   if selected_runnable_name == "" {
     fmt.printfln("ice %v:", VERSION)
-    for runnable in runnables_list {fmt.printfln("- ice %v", runnable)}
+    for runnable_name in runnables_list {
+      sb := strings.builder_make()
+      fmt.sbprintf(&sb, "- ice %v", runnable_name)
+      get_runnable_args(&sb, setup)
+      runnable := runnables_map[runnable_name]
+      get_runnable_args(&sb, runnable)
+      fmt.println(strings.to_string(sb))
+    }
     if print_env_vars {
       for k, v in debug_env_file_vars {
         fmt.printf("$%v := \"%v\"\n", k, v)
@@ -552,13 +562,26 @@ main :: proc() {
     return
   }
   // run the user setup code
-  setup := ast.left
   run_interpreter(setup, &data)
   // run the selected runnable
   selected_runnable, runnable_exists := runnables_map[selected_runnable_name]
   assertf(runnable_exists, "Runnable '%v' does not exist.", selected_runnable_name)
   run_interpreter(selected_runnable, &data)
 }
+get_runnable_args :: proc(sb: ^strings.Builder, node: ^lib.ASTNode) {
+  walk_ast_lines(node, sb, proc(node: ^lib.ASTNode, sb: ^strings.Builder) {
+    #partial switch TokenType(node.type) {
+    case .DeclareConstant, .DeclareAssignment:
+      right := node.right
+      if TokenType(right.type) == .StringArg {
+        name := node.left.slice
+        fmt.sbprintf(sb, " <%v>", name)
+      }
+    }
+  })
+}
+
+// interpreter
 expand_string :: proc(str: string, variables: Variables) -> string {
   sb := strings.builder_make_none()
   i := 0
@@ -789,9 +812,8 @@ run_interpreter :: proc(parent: ^lib.ASTNode, data: ^InterpreterData) {
   walk_ast_lines(
     parent,
     data,
-    proc(node: ^lib.ASTNode, user_data: rawptr) {
+    proc(node: ^lib.ASTNode, data: ^InterpreterData) {
       node := node
-      data := (^InterpreterData)(user_data)
       variable_readonly := false
       #partial switch TokenType(node.type) {
       case .DeclareConstant:
@@ -853,7 +875,7 @@ run_interpreter :: proc(parent: ^lib.ASTNode, data: ^InterpreterData) {
     },
   )
 }
-walk_ast_lines :: proc(node: ^lib.ASTNode, user_data: rawptr, callback: proc(node: ^lib.ASTNode, user_data: rawptr)) {
+walk_ast_lines :: proc(node: ^lib.ASTNode, user_data: ^$T, callback: proc(node: ^lib.ASTNode, user_data: ^T)) {
   if node == nil {return}
   if node.type == int(TokenType.Newline) {
     walk_ast_lines(node.left, user_data, callback)
