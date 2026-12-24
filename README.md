@@ -3,7 +3,7 @@ Ice is an OS-agnostic build system with basic scripting funcionality.
 
 ## Usage
 Create a `.ice` file in your project root with some runnable options:
-```yaml
+```c
 run:
   odin run src -out:ice-debug.exe -- $$ARGS
 release:
@@ -20,7 +20,7 @@ release:
 - `ice -p -env:<env_name>` - print variables from the `.env.<env_name>` file
 
 ## Features
-```
+```c
 COMMAND :: "echo"   // declare string constant
 values := "foo bar" // declare string variable
 $var := "0.3"       // set an environment variable (implicitly passed to all subsequent commands)
