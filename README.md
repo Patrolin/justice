@@ -61,6 +61,7 @@ bar:                      // declare runnable
   echo '$$'var'         // format the variable for ' strings
   VAR_ESCAPED :: "$'var"            // escape for inner ' string
   echo "$$$"VAR = '$$"VAR_ESCAPED'" // print name and value and escape for outer " string
+  BAZ :: "foo: " + "$$FOO" // concatenate two strings
 ```
 
 ## Dev
