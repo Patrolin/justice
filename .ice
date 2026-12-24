@@ -15,7 +15,7 @@ test-args-spaces:
   // ice test-args-define -define:FILE_PATH="songs/name with spaces.wav"
   // ice test-args-define "-define:FILE_PATH=songs/name with spaces.wav"
   echo $$ARGS
-test-pos-args: // ice test-args Foo 16
+test-pos-args: // ice test-pos-args Foo 16
   FileName :: arg
   Samplerate := arg
   Dest := "$$FileName" + "_" + "$$Samplerate"

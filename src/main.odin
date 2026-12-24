@@ -374,7 +374,7 @@ assertf :: proc(condition: bool, format: string, args: ..any, loc := #caller_loc
   } else {
     if intrinsics.expect(!condition, false) {
       fmt.printfln(format, ..args)
-      intrinsics.trap()
+      os.exit(1)
     }
   }
 }
