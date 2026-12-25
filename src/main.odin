@@ -444,7 +444,6 @@ main :: proc() {
   // parse the config
   ast, parse_err, parse_err_i := lib.parse_tree(ice_file, parse_ice)
   when IS_DEBUG_VERSION {lib.print_ast(ast)}
-  fmt.printfln("parser.error: %v", ice_file[parse_err_i:parse_err_i + 4])
   if parse_err != "" {
     report_error("%v: %v", get_location_of(parse_err_i), parse_err)
   }
