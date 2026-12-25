@@ -368,16 +368,6 @@ parse_ice :: proc(
   }
   return
 }
-assertf :: proc(condition: bool, format: string, args: ..any, loc := #caller_location) {
-  when IS_DEBUG_VERSION {
-    fmt.assertf(condition, format, ..args, loc = loc)
-  } else {
-    if intrinsics.expect(!condition, false) {
-      fmt.printfln(format, ..args)
-      os.exit(1)
-    }
-  }
-}
 
 // interpreter
 InterpreterData :: struct {
@@ -398,10 +388,11 @@ VariableValue :: union {
 }
 main :: proc() {
   // read config from `.ice`
-  config_file, read_err := os.read_entire_file(".ice", allocator = context.allocator)
-  assert(read_err == nil, "Failed to open .ice")
+  ice_file_bytes, ice_file_err := os.read_entire_file(".ice", allocator = context.allocator)
+  assert(ice_file_err == nil, "Failed to open .ice")
+  ice_file := string(ice_file_bytes)
   // parse the config
-  ast, parse_err := lib.parse_tree(string(config_file), parse_ice)
+  ast, parse_err := lib.parse_tree(ice_file, parse_ice)
   when IS_DEBUG_VERSION {lib.print_ast(ast)}
   assert(len(parse_err) == 0, parse_err)
   // find runnable options
@@ -411,7 +402,9 @@ main :: proc() {
     runnable_name := curr.slice[:curr.user_data]
     runnable := curr.right
     if TokenType(runnable.type) == .Runnable {runnable = runnable.left}
-    assertf(runnable_name not_in runnables_map, "Error: Redeclaration of runnable %v", runnable_name)
+    if runnable_name in runnables_map {
+      report_error("%v: Redeclaration of runnable %v", get_location_of(ice_file, curr), runnable_name)
+    }
     runnables_map[runnable_name] = runnable
     append(&runnables_list, runnable_name)
   }
@@ -568,6 +561,35 @@ main :: proc() {
   selected_runnable, runnable_exists := runnables_map[selected_runnable_name]
   assertf(runnable_exists, "Runnable '%v' does not exist.", selected_runnable_name)
   run_interpreter(selected_runnable, &data)
+}
+
+// error reporting
+assertf :: proc(condition: bool, format: string, args: ..any, loc := #caller_location) {
+  if !condition {
+    report_error(format, args, loc)
+  }
+}
+report_error :: proc(format: string, args: ..any, loc := #caller_location) {
+  fmt.printfln(format, ..args)
+  when IS_DEBUG_VERSION {
+    fmt.assertf(condition, format, ..args, loc = loc)
+  } else {
+    os.exit(1)
+  }
+}
+/* NOTE: Slow search of line number + column number! */
+get_location_of :: proc(ice_file: string, node: ^lib.ASTNode) -> string {
+  node_i := uintptr(raw_data(node.slice)) - uintptr(raw_data(ice_file))
+  line := 1
+  for i in 0 ..< node_i {
+    line += int(ice_file[i] == '\n') // NOTE: fuck Mac for now
+  }
+  column := 0
+  for i := node_i - 1; i >= 0 && ice_file[i] != '\n'; i -= 1 {
+    column += 1
+  }
+  //fmt.printfln("i: %v, %v", node, node_i)
+  return fmt.tprintf(".ice(%v:%v)", line, column)
 }
 get_named_positional_args :: proc(sb: ^strings.Builder, node: ^lib.ASTNode) {
   walk_ast_lines(node, sb, proc(node: ^lib.ASTNode, sb: ^strings.Builder) {
