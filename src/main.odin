@@ -756,14 +756,18 @@ eval_expression :: proc(node: ^lib.ASTNode, data: ^InterpreterData, default_to_e
     right := eval_expression(node.right, data, default_to_empty_str, "")
     l, left_is_int := left.(int)
     r, right_is_int := right.(int)
-    assertf(left_is_int && right_is_int, "Error: Unsupported operator & between %v and %v", left, right)
+    if !left_is_int || !right_is_int {
+      report_error("%v: Unsupported operator & between %v and %v", get_location_of(node), left, right)
+    }
     return l & r
   case .BitOr:
     left := eval_expression(node.left, data, default_to_empty_str, "")
     right := eval_expression(node.right, data, default_to_empty_str, "")
     l, left_is_int := left.(int)
     r, right_is_int := right.(int)
-    assertf(left_is_int && right_is_int, "Error: Unsupported operator | between %v and %v", left, right)
+    if !left_is_int || !right_is_int {
+      report_error("%v: Unsupported operator | between %v and %v", get_location_of(node), left, right)
+    }
     return l | r
   case .Plus:
     left := eval_expression(node.left, data, default_to_empty_str, "")
@@ -781,9 +785,9 @@ eval_expression :: proc(node: ^lib.ASTNode, data: ^InterpreterData, default_to_e
         return str
       }
     }
-    assertf(
-      false,
-      "Error: Unsupported operator + between %v(%v) and %v(%v)",
+    report_error(
+      "%v: Unsupported operator + between %v(%v) and %v(%v)",
+      get_location_of(node),
       get_variable_type(left),
       left,
       get_variable_type(right),
@@ -794,7 +798,9 @@ eval_expression :: proc(node: ^lib.ASTNode, data: ^InterpreterData, default_to_e
     right := eval_expression(node.right, data, default_to_empty_str, "")
     l, left_is_int := left.(int)
     r, right_is_int := right.(int)
-    assertf(left_is_int && right_is_int, "Error: Unsupported operator - between %v and %v", left, right)
+    if !left_is_int || !right_is_int {
+      report_error("%v: Unsupported operator - between %v and %v", get_location_of(node), left, right)
+    }
     return l - r
   case .LogicalAnd:
     left := eval_expression_as_bool(node.left, data, default_to_empty_str, "")
@@ -813,10 +819,10 @@ eval_expression :: proc(node: ^lib.ASTNode, data: ^InterpreterData, default_to_e
       data.next_arg_index += 1
       return arg
     } else {
-      if variable_name != "" {
-        assertf(false, "Error: Missing argument: %v", variable_name)
+      if variable_name == "" {
+        report_error("%v: Missing argument", get_location_of(node))
       } else {
-        assertf(false, "Error: Missing positional argument")
+        report_error("%v: Missing argument: <%v>", get_location_of(node), variable_name)
       }
     }
   case .Name:
@@ -827,7 +833,7 @@ eval_expression :: proc(node: ^lib.ASTNode, data: ^InterpreterData, default_to_e
     } else if default_to_empty_str {
       return ""
     } else {
-      assertf(false, "Error: Variable is not defined: %v", name)
+      report_error("%v: Undeclared variable '%v'", get_location_of(node), name)
     }
   }
   assertf(false, "Unimplemented: Unsupported expression type: %v", TokenType(node.type))

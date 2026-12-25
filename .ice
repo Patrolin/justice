@@ -3,7 +3,8 @@
 ODIN_FLAGS :: "-o:size"
 
 cba:
-  echo $$foo
+  Foo :: 1 ^ 2
+  echo $$hi
 run:
   odin run src -out:ice-debug.exe -define:VERSION=debug $$ODIN_FLAGS -- $$ARGS
 release:
