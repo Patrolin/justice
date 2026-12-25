@@ -867,10 +867,10 @@ run_interpreter :: proc(parent: ^lib.ASTNode, data: ^InterpreterData) {
     data,
     proc(node: ^lib.ASTNode, data: ^InterpreterData) {
       node := node
-      variable_readonly := false
+      declare_readonly := false
       #partial switch TokenType(node.type) {
       case .DeclareConstant:
-        variable_readonly = true
+        declare_readonly = true
         fallthrough
       case .DeclareAssignment:
         name := node.left.slice
@@ -883,9 +883,9 @@ run_interpreter :: proc(parent: ^lib.ASTNode, data: ^InterpreterData) {
         value := eval_expression(node.right, data, false, name)
         switch v in value {
         case int:
-          data.variables[name] = {variable_readonly, v}
+          data.variables[name] = {declare_readonly, v}
         case string:
-          data.variables[name] = {variable_readonly, expand_string(node, v, data.variables)}
+          data.variables[name] = {declare_readonly, expand_string(node, v, data.variables)}
         }
       case .IfStatement:
         condition := eval_expression_as_bool(node.left, data, true, "")
