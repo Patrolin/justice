@@ -107,5 +107,5 @@ test-terminal:
   if (TERM_SH) echo "sh"
 test-generic-if:
   Foo := 1
-  if Foo Foo := 0
+  if Foo Foo := 2
   echo $$Foo
