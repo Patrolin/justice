@@ -69,7 +69,6 @@ bar:                      // declare runnable
 
 ## Todo list (do we need any of these?)
 - custom flags before `<runnable>` as `foo :: flag`
-- Print error line on error
 - builtin `EXE(string)` -> add ".exe" suffix on windows?
 - ability to run substeps via `! step`
 - builtin functions for cleaning dirs safely
