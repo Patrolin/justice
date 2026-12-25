@@ -68,6 +68,7 @@ _parse_recursively :: proc(
   prev_node: ^ASTNode,
 ) {
   binary_tail: ^ASTNode
+  binary_tail_precedence: int
   unary_tail: ^ASTNode
   tail_is_value := false
   for parser.keep_going {
@@ -95,6 +96,7 @@ _parse_recursively :: proc(
       node.token = token
       prev_node = node
       binary_tail = node
+      binary_tail_precedence = precedence
       unary_tail = nil
       tail_is_value = false
     case OpType.Ignore:
@@ -126,21 +128,18 @@ _parse_recursively :: proc(
         node.token = token
       }
       if prev_node == nil {prev_node = node}
-      if binary_tail != nil {
-        if binary_tail.left == nil {
-          binary_tail.left = node
-        } else {
-          binary_tail.right = node
-          binary_tail = nil
-          tail_is_value = true
-        }
+      if binary_tail != nil && binary_tail.left == nil {
+        binary_tail.left = node
+      }
+      if unary_tail != nil {
+        unary_tail.left = node
       } else {
-        if unary_tail != nil {
-          unary_tail.left = node
-        } else {
-          unary_tail = node
-        }
-        tail_is_value = op_type != .Unary
+        unary_tail = node
+      }
+      tail_is_value = op_type != .Unary
+      if binary_tail != nil && tail_is_value {
+        binary_tail.right = _parse_recursively(parser, binary_tail_precedence, binary_tail, allocator = allocator)
+        binary_tail = nil
       }
     case OpType.RightBracket:
       if parser.bracket_count == 0 {

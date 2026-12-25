@@ -105,3 +105,7 @@ test-terminal:
   if (TERM_POWERSHELL1) echo "Powershell v1"
   if (TERM_POWERSHELL2) echo "Powershell v2"
   if (TERM_SH) echo "sh"
+test-generic-if:
+  Foo := 1
+  if (Foo) Foo := 0
+  echo $$Foo

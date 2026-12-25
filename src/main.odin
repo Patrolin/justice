@@ -238,6 +238,7 @@ parse_ice :: proc(
   case '$', 'A' ..= 'Z', '_', 'a' ..= 'z':
     // parse value
     if parent_node_is_expression(parent_node) {
+      //fmt.printfln("parent is expression: %v, %v", parent_node, TokenType(parent_node.type))
       j := lib.index_after_ascii(parser.str, i + 1, VARIABLE_CONTINUE_CHARS)
       token.slice = parser.str[i:j]
       if token.slice == "arg" {
@@ -285,6 +286,7 @@ parse_ice :: proc(
       token.slice = parser.str[i:i + 2]
       token.type = int(TokenType.IfStatement)
       op_type = lib.OpType.BinarySuffix
+      precedence = 3
     } else {
       token.type = int(TokenType.Command)
       op_type = lib.OpType.Value
@@ -298,15 +300,16 @@ parse_ice :: proc(
   case ':':
     j := lib.index_ascii(parser.str, i, "\n\r ")
     token.slice = parser.str[i:j]
+    //fmt.printfln("prev_node: %v", prev_node)
     if prev_node == nil || TokenType(prev_node.type) != .Name {
       lib.report_parser_error(parser, "Declaration missing a name")
     }
     if token.slice == "::" {
       token.type = int(TokenType.DeclareConstant)
-      precedence = 3
+      precedence = 4
     } else if token.slice == ":=" {
       token.type = int(TokenType.DeclareAssignment)
-      precedence = 3
+      precedence = 4
     } else {
       lib.report_parser_error(parser, fmt.tprintf("Invalid operator '%v'", token.slice))
     }
@@ -886,13 +889,10 @@ run_interpreter :: proc(parent: ^lib.ASTNode, data: ^InterpreterData) {
         }
       case .IfStatement:
         condition := eval_expression_as_bool(node.left, data, true, "")
-        if !condition {return}
         then_statement := node.right
-        if !(TokenType(then_statement.type) == .Command || TokenType(then_statement.type) == .OptionalCommand) {
-          report_error("%v: Unsupported then statement type: %v", get_location_of(then_statement), then_statement)
+        if condition {
+          run_interpreter(then_statement, data)
         }
-        node = node.right
-        fallthrough
       case .Command, .OptionalCommand:
         is_optional := TokenType(node.type) == .OptionalCommand
         command := is_optional ? node.slice[2:] : node.slice
