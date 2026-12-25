@@ -19,6 +19,7 @@ TreeParser :: struct {
   parser_proc:   ParserProc `fmt:"-"`,
   keep_going:    bool,
   error:         string,
+  error_i:       int,
   bracket_count: int,
 }
 ParserProc :: proc(
@@ -52,7 +53,10 @@ _parser_eat_token :: #force_inline proc(parser: ^TreeParser, token: Token) {
 @(cold)
 report_parser_error :: proc(parser: ^TreeParser, error: string) {
   parser.keep_going = false
-  if len(parser.error) == 0 {parser.error = error}
+  if len(parser.error) == 0 {
+    parser.error = error
+    parser.error_i = parser.start
+  }
 }
 @(private = "file")
 _parse_recursively :: proc(
@@ -154,7 +158,8 @@ parse_tree :: proc(
   allocator := context.temp_allocator,
 ) -> (
   node: ^ASTNode,
-  error: string,
+  err: string,
+  err_i: int,
 ) {
   parser := TreeParser {
     str         = str,
@@ -164,7 +169,7 @@ parse_tree :: proc(
     error       = "",
   }
   result := _parse_recursively(&parser, -1, nil, allocator = allocator)
-  return result, parser.error
+  return result, parser.error, parser.error_i
 }
 
 repeat :: proc(str: string, count: int, allocator := context.temp_allocator) -> string {

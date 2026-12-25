@@ -386,17 +386,24 @@ report_error :: proc(format: string, args: ..any, loc := #caller_location) {
 }
 /* NOTE: Slow search of line number + column number! */
 ice_file: string
-get_location_of :: proc(node: ^lib.ASTNode, column_offset := 0) -> string {
-  node_i := uintptr(raw_data(node.slice)) - uintptr(raw_data(ice_file))
+get_location_of :: proc {
+  get_location_of_node,
+  get_location_of_index,
+}
+get_location_of_node :: proc(node: ^lib.ASTNode, column_offset := 0) -> string {
+  node_index := uintptr(raw_data(node.slice)) - uintptr(raw_data(ice_file))
+  return get_location_of_index(int(node_index), column_offset)
+}
+get_location_of_index :: proc(index: int, column_offset := 0) -> string {
   line := 1
-  for i in 0 ..< node_i {
+  for i in 0 ..< index {
     line += int(ice_file[i] == '\n') // NOTE: fuck Mac for now
   }
   column := 1
-  for i := node_i - 1; i >= 0 && ice_file[i] != '\n'; i -= 1 {
+  for i := index - 1; i >= 0 && ice_file[i] != '\n'; i -= 1 {
     column += 1
   }
-  //fmt.printfln("i: %v, %v", node, node_i)
+  //fmt.printfln("i: %v, %v", node, index)
   return fmt.tprintf(".ice(%v:%v)", line, column + column_offset)
 }
 get_named_positional_args :: proc(sb: ^strings.Builder, node: ^lib.ASTNode) {
@@ -435,9 +442,12 @@ main :: proc() {
   assert(ice_file_err == nil, "Failed to open .ice")
   ice_file = string(ice_file_bytes)
   // parse the config
-  ast, parse_err := lib.parse_tree(ice_file, parse_ice)
+  ast, parse_err, parse_err_i := lib.parse_tree(ice_file, parse_ice)
   when IS_DEBUG_VERSION {lib.print_ast(ast)}
-  assert(len(parse_err) == 0, parse_err)
+  fmt.printfln("parser.error: %v", ice_file[parse_err_i:parse_err_i + 4])
+  if parse_err != "" {
+    report_error("%v: %v", get_location_of(parse_err_i), parse_err)
+  }
   // find runnable options
   runnables_map: map[string]^lib.ASTNode
   runnables_list: [dynamic]string
