@@ -369,6 +369,49 @@ parse_ice :: proc(
   return
 }
 
+// error reporting
+assertf :: #force_inline proc(condition: bool, format: string, args: ..any, loc := #caller_location) {
+  if !condition {
+    report_error(format, ..args, loc = loc)
+  }
+}
+@(cold)
+report_error :: proc(format: string, args: ..any, loc := #caller_location) {
+  fmt.printfln(format, ..args)
+  when IS_DEBUG_VERSION {
+    fmt.assertf(condition, format, ..args, loc = loc)
+  } else {
+    os.exit(1)
+  }
+}
+/* NOTE: Slow search of line number + column number! */
+ice_file: string
+get_location_of :: proc(node: ^lib.ASTNode, column_offset := 0) -> string {
+  node_i := uintptr(raw_data(node.slice)) - uintptr(raw_data(ice_file))
+  line := 1
+  for i in 0 ..< node_i {
+    line += int(ice_file[i] == '\n') // NOTE: fuck Mac for now
+  }
+  column := 1
+  for i := node_i - 1; i >= 0 && ice_file[i] != '\n'; i -= 1 {
+    column += 1
+  }
+  //fmt.printfln("i: %v, %v", node, node_i)
+  return fmt.tprintf(".ice(%v:%v)", line, column + column_offset)
+}
+get_named_positional_args :: proc(sb: ^strings.Builder, node: ^lib.ASTNode) {
+  walk_ast_lines(node, sb, proc(node: ^lib.ASTNode, sb: ^strings.Builder) {
+    #partial switch TokenType(node.type) {
+    case .DeclareConstant, .DeclareAssignment:
+      right := node.right
+      if TokenType(right.type) == .StringArg {
+        name := node.left.slice
+        fmt.sbprintf(sb, " <%v>", name)
+      }
+    }
+  })
+}
+
 // interpreter
 InterpreterData :: struct {
   args:              [dynamic]string,
@@ -390,7 +433,7 @@ main :: proc() {
   // read config from `.ice`
   ice_file_bytes, ice_file_err := os.read_entire_file(".ice", allocator = context.allocator)
   assert(ice_file_err == nil, "Failed to open .ice")
-  ice_file := string(ice_file_bytes)
+  ice_file = string(ice_file_bytes)
   // parse the config
   ast, parse_err := lib.parse_tree(ice_file, parse_ice)
   when IS_DEBUG_VERSION {lib.print_ast(ast)}
@@ -403,7 +446,7 @@ main :: proc() {
     runnable := curr.right
     if TokenType(runnable.type) == .Runnable {runnable = runnable.left}
     if runnable_name in runnables_map {
-      report_error("%v: Redeclaration of runnable %v", get_location_of(ice_file, curr), runnable_name)
+      report_error("%v: Redeclaration of runnable %v", get_location_of(curr), runnable_name)
     }
     runnables_map[runnable_name] = runnable
     append(&runnables_list, runnable_name)
@@ -426,7 +469,7 @@ main :: proc() {
       } else if next_arg == "-p" {
         print_env_vars = true
       } else {
-        assertf(false, "Unknown arg: %v", next_arg)
+        assertf(false, "Error: Unknown arg: %v", next_arg)
       }
       arg_i += 1
     } else {
@@ -476,9 +519,9 @@ main :: proc() {
   data.variables["TERM_POWERSHELL2"] = Variable{true, int(data.terminal == .Powershell2)}
   data.variables["TERM_SH"] = Variable{true, int(data.terminal == .Sh)}
   // add environment variables
-  default_env, default_env_err := os.environ(context.temp_allocator)
-  fmt.assertf(default_env_err == nil, "Failed to get environment")
-  for assignment in default_env {
+  parent_env, parent_env_err := os.environ(context.temp_allocator)
+  assertf(parent_env_err == nil, "Bug: Failed to get parent environment")
+  for assignment in parent_env {
     if len(assignment) == 0 {continue}
     j := lib.index_ascii_char(assignment, 0, '=')
     key := assignment[:j]
@@ -559,53 +602,12 @@ main :: proc() {
   run_interpreter(setup, &data)
   // run the selected runnable
   selected_runnable, runnable_exists := runnables_map[selected_runnable_name]
-  assertf(runnable_exists, "Runnable '%v' does not exist.", selected_runnable_name)
+  assertf(runnable_exists, "Error: Runnable '%v' does not exist", selected_runnable_name)
   run_interpreter(selected_runnable, &data)
 }
 
-// error reporting
-assertf :: proc(condition: bool, format: string, args: ..any, loc := #caller_location) {
-  if !condition {
-    report_error(format, args, loc)
-  }
-}
-report_error :: proc(format: string, args: ..any, loc := #caller_location) {
-  fmt.printfln(format, ..args)
-  when IS_DEBUG_VERSION {
-    fmt.assertf(condition, format, ..args, loc = loc)
-  } else {
-    os.exit(1)
-  }
-}
-/* NOTE: Slow search of line number + column number! */
-get_location_of :: proc(ice_file: string, node: ^lib.ASTNode) -> string {
-  node_i := uintptr(raw_data(node.slice)) - uintptr(raw_data(ice_file))
-  line := 1
-  for i in 0 ..< node_i {
-    line += int(ice_file[i] == '\n') // NOTE: fuck Mac for now
-  }
-  column := 0
-  for i := node_i - 1; i >= 0 && ice_file[i] != '\n'; i -= 1 {
-    column += 1
-  }
-  //fmt.printfln("i: %v, %v", node, node_i)
-  return fmt.tprintf(".ice(%v:%v)", line, column)
-}
-get_named_positional_args :: proc(sb: ^strings.Builder, node: ^lib.ASTNode) {
-  walk_ast_lines(node, sb, proc(node: ^lib.ASTNode, sb: ^strings.Builder) {
-    #partial switch TokenType(node.type) {
-    case .DeclareConstant, .DeclareAssignment:
-      right := node.right
-      if TokenType(right.type) == .StringArg {
-        name := node.left.slice
-        fmt.sbprintf(sb, " <%v>", name)
-      }
-    }
-  })
-}
-
 // interpreter
-expand_string :: proc(str: string, variables: Variables) -> string {
+expand_string :: proc(node: ^lib.ASTNode, str: string, variables: Variables) -> string {
   sb := strings.builder_make_none()
   i := 0
   for {
@@ -616,27 +618,30 @@ expand_string :: proc(str: string, variables: Variables) -> string {
     }
 
     get_env_variable :: proc(
+      node: ^lib.ASTNode,
       sb: ^strings.Builder,
       str: string,
-      j: int,
+      j, name_offset: int,
       variables: Variables,
       by_value: bool,
       loc := #caller_location,
     ) -> int {
-      k := lib.index_after_ascii(str, j + 1, VARIABLE_CONTINUE_CHARS)
-      variable_name := fmt.tprintf("$%v", str[j:k])
+      k := lib.index_after_ascii(str, j + name_offset + 1, VARIABLE_CONTINUE_CHARS)
+      variable_name := fmt.tprintf("$%v", str[j + name_offset:k])
       // by value
       if by_value {
         variable, variable_exists := variables[variable_name]
-        assertf(variable_exists, "Error: Undeclared variable '%v'", variable_name, loc = loc)
+        if !variable_exists {
+          report_error("%v: Undeclared variable '%v'", get_location_of(node, j), variable_name, loc = loc)
+        }
         fmt.sbprint(sb, variable.value)
         return k
       }
       // by name
       _, variable_exists := variables[variable_name]
       if !variable_exists {
-        when IS_DEBUG_VERSION {fmt.printfln("str[j:]: '%v'", str[j:])}
-        assertf(false, "Error: Undeclared variable '%v'", variable_name, loc = loc)
+        when IS_DEBUG_VERSION {fmt.printfln("str[j:]: '%v'", str[j + name_offset:])}
+        report_error("%v: Undeclared variable '%v'", get_location_of(node, j), variable_name, loc = loc)
       }
       when ODIN_OS == .Windows {
         fmt.sbprintf(sb, "$env:%v", variable_name[1:])
@@ -645,13 +650,20 @@ expand_string :: proc(str: string, variables: Variables) -> string {
       }
       return k
     }
-    get_variable :: proc(sb: ^strings.Builder, str: string, j: int, variables: Variables, loc := #caller_location) -> int {
-      k := lib.index_after_ascii(str, j, VARIABLE_CONTINUE_CHARS)
-      variable_name := str[j:k]
+    get_variable :: proc(
+      node: ^lib.ASTNode,
+      sb: ^strings.Builder,
+      str: string,
+      j, name_offset: int,
+      variables: Variables,
+      loc := #caller_location,
+    ) -> int {
+      k := lib.index_after_ascii(str, j + name_offset, VARIABLE_CONTINUE_CHARS)
+      variable_name := str[j + name_offset:k]
       variable, variable_exists := variables[variable_name]
       if !variable_exists {
         when IS_DEBUG_VERSION {fmt.printfln("str[j:]: '%v'", str[j:])}
-        assertf(false, "Error: Undeclared variable '%v'", variable_name, loc = loc)
+        assertf(false, "%v: Undeclared variable '%v'", get_location_of(node, j), variable_name, loc = loc)
       }
       fmt.sbprint(sb, variable.value)
       return k
@@ -661,19 +673,19 @@ expand_string :: proc(str: string, variables: Variables) -> string {
       case '"':
         // env variable name
         fmt.sbprint(&sb, str[i:j])
-        i = get_env_variable(&sb, str, j + 2, variables, false)
+        i = get_env_variable(node, &sb, str, j, 2, variables, false)
       case '\'':
         // ' escaped env variable
         fmt.sbprint(&sb, str[i:j])
         value_sb: strings.Builder
-        i = get_env_variable(&value_sb, str, j + 2, variables, true)
+        i = get_env_variable(node, &value_sb, str, j, 2, variables, true)
         value := strings.to_string(value_sb)
         escape_shell_characters_for_single_quoted_string(&sb, value)
       case '0' ..= '9', 'A' ..= 'Z', '_', 'a' ..= 'z':
         // NOTE: must match `VARIABLE_CONTINUE_CHARS`
         // env variable
         fmt.sbprint(&sb, str[i:j])
-        i = get_env_variable(&sb, str, j + 1, variables, true)
+        i = get_env_variable(node, &sb, str, j, 1, variables, true)
       case:
         // non variable character
         fmt.sbprint(&sb, str[i:j + 1])
@@ -685,18 +697,18 @@ expand_string :: proc(str: string, variables: Variables) -> string {
       case '"':
         // " escaped variable
         value_sb: strings.Builder
-        i = get_variable(&value_sb, str, j + 3, variables)
+        i = get_variable(node, &value_sb, str, j, 3, variables)
         value := strings.to_string(value_sb)
         escape_shell_characters_for_double_quoted_string(&sb, value)
       case '\'':
         // ' escaped variable
         value_sb: strings.Builder
-        i = get_variable(&value_sb, str, j + 3, variables)
+        i = get_variable(node, &value_sb, str, j, 3, variables)
         value := strings.to_string(value_sb)
         escape_shell_characters_for_single_quoted_string(&sb, value)
       case:
         // variable
-        i = get_variable(&sb, str, j + 2, variables)
+        i = get_variable(node, &sb, str, j, 2, variables)
       }
     } else if j + 2 < len(str) && str[j + 2] == '$' {
       fmt.sbprint(&sb, str[i:j])
@@ -738,7 +750,7 @@ eval_expression :: proc(node: ^lib.ASTNode, data: ^InterpreterData, default_to_e
     return int(node.user_data)
   case .String:
     string_ptr := (^string)(node.user_data)
-    return expand_string(string_ptr^, data.variables)
+    return expand_string(node, string_ptr^, data.variables)
   case .BitAnd:
     left := eval_expression(node.left, data, default_to_empty_str, "")
     right := eval_expression(node.right, data, default_to_empty_str, "")
@@ -855,7 +867,7 @@ run_interpreter :: proc(parent: ^lib.ASTNode, data: ^InterpreterData) {
         case int:
           data.variables[name] = {variable_readonly, v}
         case string:
-          data.variables[name] = {variable_readonly, expand_string(v, data.variables)}
+          data.variables[name] = {variable_readonly, expand_string(node, v, data.variables)}
         }
       case .IfStatement:
         condition := eval_expression_as_bool(node.left, data, true, "")
@@ -871,7 +883,7 @@ run_interpreter :: proc(parent: ^lib.ASTNode, data: ^InterpreterData) {
       case .Command, .OptionalCommand:
         is_optional := TokenType(node.type) == .OptionalCommand
         command := is_optional ? node.slice[2:] : node.slice
-        command = expand_string(command, data.variables)
+        command = expand_string(node, command, data.variables)
         // run the command
         if lib.starts_with(command, "rm ") || lib.starts_with(command, "del ") {
           assertf(false, "Suspicious command: '%v', aborting.", command)
