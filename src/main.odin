@@ -272,9 +272,19 @@ parse_ice :: proc(
         return
       }
     }
-    // parse declaration
+    // parse if
+    if token.slice == "if" {
+      token.slice = parser.str[i:i + 2]
+      token.type = int(TokenType.IfStatement)
+      op_type = lib.OpType.BinarySuffix
+      precedence = 3
+      return
+    }
+    // parse declaration or if condition
     j = lib.index_after_ascii_char(parser.str, j, ' ')
-    if lib.starts_with(parser.str[j:], "::") || lib.starts_with(parser.str[j:], ":=") {
+    if lib.starts_with(parser.str[j:], "::") ||
+       lib.starts_with(parser.str[j:], ":=") ||
+       (prev_node != nil && TokenType(prev_node.type) == .IfStatement && prev_node.left == nil) {
       token.type = int(TokenType.Name)
       op_type = lib.OpType.Value
       return
@@ -282,15 +292,8 @@ parse_ice :: proc(
     // else parse command
     j = lib.index_newline(parser.str, j)
     token.slice = parser.str[i:j]
-    if lib.starts_with(token.slice, "if ") || lib.starts_with(token.slice, "if(") {
-      token.slice = parser.str[i:i + 2]
-      token.type = int(TokenType.IfStatement)
-      op_type = lib.OpType.BinarySuffix
-      precedence = 3
-    } else {
-      token.type = int(TokenType.Command)
-      op_type = lib.OpType.Value
-    }
+    token.type = int(TokenType.Command)
+    op_type = lib.OpType.Value
     return
   case '\n', '\r':
     j := lib.index_after_newlines(parser.str, i)
