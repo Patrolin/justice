@@ -14,7 +14,7 @@ release:
 
 - `ice` - print version and runnable options
 - `ice <runnable>` - run the selected option
-- `ice <runnable> <args>` - run the selected option with `ARGS :: "<args>"`
+- `ice <runnable> <..ARGS>` - run the selected option with `ARGS :: "..."`
 - `ice -env:<env_name> <runnable>` - run the selected option with env variables from the `.env.<env_name>` file
 - `ice -p` - print variables from the default `.env` file
 - `ice -p -env:<env_name>` - print variables from the `.env.<env_name>` file
