@@ -60,21 +60,21 @@ test-string:
   echo "$$FOO"
   // formatting
   $BAR := 'hello" $(pwd)'
-  echo 'env-dq: $BAR'
-  echo "env-dq: $"BAR"
-  echo 'env-dq: $'BAR'
+  echo 'env-s: $BAR'
+  echo "env-s: $"BAR"
+  echo 'env-s: $'BAR'
   $BAR := "hello' $(pwd)"
-  echo "env-sq: $BAR"
-  echo "env-sq: $"BAR"
-  echo 'env-sq: $'BAR'
+  echo "env-D: $BAR"
+  echo "env-D: $"BAR"
+  echo 'env-D: $'BAR'
   FOO := 'hello" $(pwd)'
-  echo 'var-sq: $$FOO'
-  echo "var-sq: $$"FOO"
-  echo 'var-sq: $$'FOO'
+  echo 'var-s: $$FOO'
+  echo "var-s: $$"FOO"
+  echo 'var-s: $$'FOO'
   FOO := "hello' $(pwd)"
-  echo "var-dq: $$FOO"
-  echo "var-dq: $$"FOO"
-  echo 'var-dq: $$'FOO'
+  echo "var-D: $$FOO"
+  echo "var-D: $$"FOO"
+  echo 'var-D: $$'FOO'
   $BAR := "e'v\"il"
   BAR_ESCAPED :: "$'BAR"
   echo "$$$"BAR = '$$"BAR_ESCAPED'"
