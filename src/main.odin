@@ -663,7 +663,7 @@ expand_string :: proc(node: ^lib.ASTNode, str: string, variables: Variables) -> 
       variable, variable_exists := variables[variable_name]
       if !variable_exists {
         when IS_DEBUG_VERSION {fmt.printfln("str[j:]: '%v'", str[j:])}
-        assertf(false, "%v: Undeclared variable '%v'", get_location_of(node, j), variable_name, loc = loc)
+        report_error("%v: Undeclared variable '%v'", get_location_of(node, j), variable_name, loc = loc)
       }
       fmt.sbprint(sb, variable.value)
       return k
