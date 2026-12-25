@@ -363,7 +363,7 @@ parse_ice :: proc(
         op_type = lib.OpType.Value
       }
     } else {
-      lib.report_parser_error(parser, fmt.tprintf("'%v' not implemented yet.", rune(first_char)))
+      lib.report_parser_error(parser, fmt.tprintf("Invalid character: '%v'", rune(first_char)))
     }
   }
   return
@@ -469,7 +469,7 @@ main :: proc() {
       } else if next_arg == "-p" {
         print_env_vars = true
       } else {
-        assertf(false, "Error: Unknown arg: %v", next_arg)
+        report_error("Error: Unknown arg: %v", next_arg)
       }
       arg_i += 1
     } else {
@@ -836,7 +836,7 @@ eval_expression :: proc(node: ^lib.ASTNode, data: ^InterpreterData, default_to_e
       report_error("%v: Undeclared variable '%v'", get_location_of(node), name)
     }
   }
-  assertf(false, "Unimplemented: Unsupported expression type: %v", TokenType(node.type))
+  report_error("Bug: Unhandled expression type: %v: %v", get_location_of(node), TokenType(node.type))
   return 0
 }
 eval_expression_as_bool :: proc(node: ^lib.ASTNode, data: ^InterpreterData, default_to_empty_str: bool, variable_name: string) -> bool {
@@ -865,7 +865,7 @@ run_interpreter :: proc(parent: ^lib.ASTNode, data: ^InterpreterData) {
         if name in data.variables {
           current_variable := data.variables[name]
           if current_variable.readonly {
-            assertf(false, "Error: Cannot redeclare constant '%v'", name)
+            report_error("%v: Cannot redeclare constant '%v'", get_location_of(node), name)
           }
         }
         value := eval_expression(node.right, data, false, name)
@@ -879,11 +879,9 @@ run_interpreter :: proc(parent: ^lib.ASTNode, data: ^InterpreterData) {
         condition := eval_expression_as_bool(node.left, data, true, "")
         if !condition {return}
         then_statement := node.right
-        assertf(
-          TokenType(then_statement.type) == .Command || TokenType(then_statement.type) == .OptionalCommand,
-          "Unsupported then statement type: %v",
-          then_statement,
-        )
+        if !(TokenType(then_statement.type) == .Command || TokenType(then_statement.type) == .OptionalCommand) {
+          report_error("%v: Unsupported then statement type: %v", get_location_of(then_statement), then_statement)
+        }
         node = node.right
         fallthrough
       case .Command, .OptionalCommand:
@@ -892,7 +890,7 @@ run_interpreter :: proc(parent: ^lib.ASTNode, data: ^InterpreterData) {
         command = expand_string(node, command, data.variables)
         // run the command
         if lib.starts_with(command, "rm ") || lib.starts_with(command, "del ") {
-          assertf(false, "Suspicious command: '%v', aborting.", command)
+          report_error("%v: Suspicious command: '%v', aborting.", get_location_of(node), command)
         }
         if command == "cd" || lib.starts_with(command, "cd ") {
           diff := command[3:]
@@ -907,11 +905,11 @@ run_interpreter :: proc(parent: ^lib.ASTNode, data: ^InterpreterData) {
         }
         fmt.println(command)
         return_code := execute_command(command, is_optional, data)
-        if !is_optional {
-          assertf(return_code == 0, "Got return code %v, aborting.", return_code)
+        if !is_optional && return_code != 0 {
+          report_error("%v: Got return code %v, aborting.", get_location_of(node), return_code)
         }
       case:
-        assertf(false, "Unsupported node.type: %v", TokenType(node.type))
+        report_error("Bug: Unsupported node.type: %v: %v", get_location_of(node), TokenType(node.type))
       }
     },
   )
