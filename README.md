@@ -40,16 +40,16 @@ bar:                      // declare runnable
 
 ## Arguments
 ```c
-compile:
+build:
   /* Run command with positional arguments */
   echo $$ARGS
-  odin $$FIRST_ARG -o:size $$REST_ARGS
+  odin build $$FIRST_ARG -o:size $$REST_ARGS
 convert-wav:
   /* Run command with named positional arguments */
   FileName :: arg
   Extension :: arg
   ffmpeg -i songs/$$FileName.$$Extension songs/$$FileName.wav
-multiline-command:
+multiline:
   /* Run long command with lots of arguments */
   CMD :: "echo hello
     world"
