@@ -44,8 +44,8 @@ args:
   /* Run command with positional arguments */
   echo $$ARGS
   odin build $$FIRST_ARG -o:size $$REST_ARGS
-args-named:
-  /* Run command with named positional arguments */
+args-named: // ice args-named foo wav
+  /* Run command with named arguments */
   FileName :: arg
   Extension :: arg
   ffmpeg -i songs/$$FileName.$$Extension songs/$$FileName.wav
@@ -55,28 +55,24 @@ args-multiline:
     world"
   $$CMD
 ```
-- `ice` prints available arguments
+- `ice` prints available arguments for each runnable
 
 ## Error codes
-```c
+```
 optional:
-  /* Run command, and continue even if it fails */
-  ? exit 1
+  ? exit 1     # Run command, and continue even if it fails */
   echo "Pass!"
-  /* Run command, and stop if the return code is nonzero */
-  exit 1
+  exit 1       # Run command, and stop if the return code is nonzero
   echo "Fail!" # never runs
 ```
 
 ## Terminal/OS
 ```c
 print-terminal:
-  /* Switch based on terminal */
   if (TERM_POWERSHELL2) echo "pwsh" # execute when user has powershell 2 (`pwsh`)
   if (TERM_POWERSHELL1) echo "powershell" # execute when user only has powershell 1 (`powershell`)
   if (TERM_SH) echo "sh"
 print-os:
-  /* Switch based on OS */
   OS := ""
   if (OS_WINDOWS) OS := "Windows"
   if (OS_LINUX) OS := "Linux"
