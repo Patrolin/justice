@@ -28,7 +28,7 @@ MY_ECHO :: "echo"   // declare string constant
 values := "foo bar" // set string variable
 $var := "0.3"       // set environment variable
 
-bar:                      // declare runnable
+vars:                     // declare runnable
   echo hi                 // run command
   echo "values: $$values" // run command using a variable
   echo "var: $var"        // run command using an environment variable
@@ -40,16 +40,16 @@ bar:                      // declare runnable
 
 ## Arguments
 ```c
-build:
+args:
   /* Run command with positional arguments */
   echo $$ARGS
   odin build $$FIRST_ARG -o:size $$REST_ARGS
-convert-wav:
+args-named:
   /* Run command with named positional arguments */
   FileName :: arg
   Extension :: arg
   ffmpeg -i songs/$$FileName.$$Extension songs/$$FileName.wav
-multiline:
+args-multiline:
   /* Run long command with lots of arguments */
   CMD :: "echo hello
     world"
@@ -59,14 +59,13 @@ multiline:
 
 ## Error codes
 ```c
-fail:
-  /* Run command, and stop if the return code is nonzero */
-  exit 1
-  echo "Fail!" // never runs
-pass:
+optional:
   /* Run command, and continue even if it fails */
   ? exit 1
   echo "Pass!"
+  /* Run command, and stop if the return code is nonzero */
+  exit 1
+  echo "Fail!" // never runs
 ```
 
 ## Terminal/OS

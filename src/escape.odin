@@ -78,7 +78,7 @@ get_os_newline :: proc() -> string {
     return "\n"
   }
 }
-get_shell_escape_char :: #force_inline proc() -> byte {
+get_shell_escape_char :: #force_inline proc() -> rune {
   when ODIN_OS == .Windows {
     return '`'
   } else {
@@ -142,18 +142,18 @@ escape_shell_characters_for_multiline_command :: proc(sb: ^strings.Builder, comm
         if i + 1 < len(command) && command[i + 1] == '\n' {
           // Windows
           i += 1
-          fmt.sbprintf(sb, " %v%v", rune(escape_char), newline)
+          fmt.sbprintf(sb, " %v%v", escape_char, newline)
           continue
         } else {
           // Mac
-          fmt.sbprintf(sb, " %v%v", rune(escape_char), newline)
+          fmt.sbprintf(sb, " %v%v", escape_char, newline)
           continue
         }
       }
     case '\n':
       // Unix
       if quote_char == 0 {
-        fmt.sbprintf(sb, " %v%v", rune(escape_char), newline)
+        fmt.sbprintf(sb, " %v%v", escape_char, newline)
         continue
       }
     }

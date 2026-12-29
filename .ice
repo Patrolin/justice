@@ -2,52 +2,60 @@
 /* odin run src -out:ice-debug.exe -- release */
 ODIN_FLAGS :: "-o:size"
 
+MY_ECHO :: "echo"   // declare string constant
+values := "foo bar" // set string variable
+$var := "0.3"       // set environment variable
+
 run:
   odin run src -out:ice-debug.exe -define:VERSION=debug $$ODIN_FLAGS -- $$ARGS
 release:
   BUILD :: "odin build src -define:VERSION=$version -vet $$ODIN_FLAGS"
   $$BUILD -out:ice.exe
   wsl sh -c "$$BUILD -out:ice-linux-x64"
-test-optional:
-  ? ./fail.ps1
-  echo "continued"
-  ./fail.ps1
-  echo "--- UNREACHABLE ---"
-test-multiline:
-  INNER :: "hello\nworld"
-  CMD :: "echo \"$$INNER\"\nbar"
-  $$CMD
-test-args: // ice test-args foo bar
-  echo "ARGS: $$ARGS"
-  echo "$$FIRST_ARG -- $$REST_ARGS"
-test-args-spaces:
-  // ice test-args-define -define:FILE_PATH="songs/name with spaces.wav"
-  // ice test-args-define "-define:FILE_PATH=songs/name with spaces.wav"
+vars:                // declare runnable
+  // run command
+  echo hi
+  // run command using a variable
+  echo "values: $$values"
+  // run command using an environment variable
+  echo "var: $var"
+  $$MY_ECHO $$values
+  MY_ECHO :: "cba" // Error: Cannot redeclare constant 'MY_ECHO'
+args:
+  // ice args src -define:FILE_PATH="songs/name with spaces.wav"
+  // ice args src "-define:FILE_PATH=songs/name with spaces.wav"
+  /* Run command with positional arguments */
   echo $$ARGS
-test-pos-args: // ice test-pos-args Foo 16
+  echo "odin build $$"FIRST_ARG -o:size $$"REST_ARGS"
+args-named:
+  /* Run command with named positional arguments */
   FileName :: arg
-  Samplerate := arg
-  Dest := "$$FileName" + "_$$Samplerate"
+  Extension :: arg
+  echo "$$FileName.$$Extension"
+  Dest := "$$FileName" + "_$$Extension"
   echo $$Dest
-  echo "$$FileName_$$Samplerate" // Error: Undeclared variable 'FileName_'
-test-env: // ice test-env -env:example
+args-multiline:
+  /* Run long command with lots of arguments */
+  CMD :: "echo hello
+    world"
+  $$CMD
+optional:
+  /* Run command, and continue even if it fails */
+  ? ./fail.ps1
+  echo "Pass!"
+  /* Run command, and stop if the return code is nonzero */
+  ./fail.ps1
+  echo "Fail!" // never runs
+env: // ice -env:example env
   echo $version
   echo $foo
   echo "$bar"
   echo "$baz"
-test-constant:
-  x :: "1"
-  x :: "$$x 2" // Error: Cannot redeclare constant 'x'
-  echo "$$x"
-test-variable:
-  x := "1"
-  x := "$$x 2" // redeclare to update the variable
-  echo "$$x"
-test-plus:
-  Baz := "1" + 2 // Error: Unsupported operator + between string(1) and int(1)
-test-unicode:
+unicode:
   echo "Л"
-test-int:
+plus: // TODO: test operators
+  Baz := "1" + 2 // Error: Unsupported operator + between string(1) and int(1)
+int:
   $FOO := 0
   echo "$FOO"
   $FOO := 1
@@ -56,7 +64,7 @@ test-int:
   echo "$BAR"
   $BAZ :: -123
   echo "$BAZ"
-test-string:
+string:
   // parsing
   FOO := "evaluate\nescapes"
   echo "$$FOO"
@@ -82,7 +90,7 @@ test-string:
   $BAR := "e'v\"il"
   BAR_ESCAPED :: "$'BAR"
   echo "$$$"BAR = '$$"BAR_ESCAPED'"
-test-pwd:
+pwd:
   echo $(pwd).Path
   echo $PWD
   cd src
@@ -91,12 +99,12 @@ test-pwd:
   cd /
   echo $(pwd).Path
   echo $PWD
-test-powershell-vars:
+powershell-vars:
   $foo :: "1"
   echo $foo
   $foo:bar :: "2"
   echo $foo:bar
-test-os:
+print-os:
   echo "OS_WINDOWS: $$OS_WINDOWS, OS_LINUX: $$OS_LINUX, OS_MAC: $$OS_MAC, OS_BSD: $$OS_BSD"
   IS_UNIX :: OS_LINUX | OS_MAC || OS_BSD
   NOT_WINDOWS :: !OS_WINDOWS
@@ -105,15 +113,15 @@ test-os:
   if (OS_LINUX) echo "Linux!"
   if (IS_UNIX) echo "Unix!"
   if (!OS_WINDOWS) echo "Not Windows!"
-test-terminal:
+print-terminal:
   if (TERM_POWERSHELL1) echo "Powershell v1"
   if (TERM_POWERSHELL2) echo "Powershell v2"
   if (TERM_SH) echo "sh"
-test-generic-if:
+generic-if:
   Foo := 1
   if Foo Foo := 2
   echo $$Foo
-test-concat-args:
+concat-args:
   FOO := "hello" . "world"
   echo "$$FOO"
   FOO := "hello " . "world"
