@@ -87,24 +87,22 @@ print-os:
 - NOTE: `0` and `""` are considered false.
 
 ## String formatting
-```c
-formatting:
-  /* string - evaluate escape chars, " is escaped as \" */
-  Foo := "hello\n\"world\""
-  /* raw string - preserve escape chars (\t\n\v\f\r), ' is escaped as '' */
-  Foo := 'hello\n''world'''
-  /* Env variables  */
-  $bar := "foo"         // set environment variable
-  echo $bar             // paste environment variable directly
-  echo "$"bar"          // format the name of an environment variable for " strings
-  echo '$'bar'          // format environment variable for ' strings
-  /* Variables  */
-  echo $$Foo            // paste variable directly
-  echo "$$"Foo"         // format variable for " strings
-  echo '$$'Foo'         // format variable for ' strings
-  /* Nested escapes */
-  Foo_escaped :: "$'Foo"            // escape for inner ' string
-  echo "$$$"Foo = '$$"Foo_escaped'" // print name and value and escape for outer " string
+```
+Foo := "hello\n\"world\"" // evaluate \t\n\v\f\r\\, " is escaped as \"
+Foo := 'hello\n''world''' // preserve \t\n\v\f\r, ' is escaped as ''
+
+format-env-vars:
+  $bar := "foo"
+  echo $bar      # paste environment variable directly
+  echo "$"bar"   # format the name of an environment variable for "" terminal strings
+  echo '$'bar'   # format environment variable for '' terminal strings
+format-vars:
+  echo $$Foo     # paste variable directly
+  echo "$$"Foo"  # format variable for "" terminal strings (escaping `"\)
+  echo '$$'Foo'  # format variable for '' terminal strings (escaping ')
+format-nested:
+  Foo_escaped :: "$'Foo"            // escape for inner '' string
+  echo "$$$"Foo = '$$"Foo_escaped'" // print name and escape for outer "" string
 ```
 
 ## Operators
