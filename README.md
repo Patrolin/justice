@@ -91,7 +91,7 @@ print-os:
 ## String formatting
 ```c
 formatting:
-  /* string, evaluating escape chars, " is escaped as \" */
+  /* string - evaluate escape chars, " is escaped as \" */
   Foo := "hello\n\"world\""
   /* raw string - preserve escape chars (\t\n\v\f\r), ' is escaped as '' */
   Foo := 'hello\n''world'''
