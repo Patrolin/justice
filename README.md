@@ -147,7 +147,7 @@ pwd:
 ## Todo list (do we need any of these?)
 - `FOO += " -arg"`, `FOO .= "-arg"`
 - show `[..ARGS]` if command uses `$$ARGS` or `$$REST_ARGS` (and remove `$$FIRST_ARG`)
-- allow single line comments on same line as a command
 - builtin commands for cleaning dirs safely
+- allow single line comments on same line as a command?
 - custom flags before `<runnable>` as `foo :: flag`
 - ability to run substeps via `! step <..ARGS>`
