@@ -433,9 +433,12 @@ main :: proc() {
   }
   if ice_args.show_help {
     fmt.printfln("ice %v:", VERSION)
-    fmt.println("  ice - print version and runnable options")
-    fmt.println("  ice <runnable> - run the selected option")
-    fmt.println("  ice <runnable> <..ARGS> - run the selected option with ARGS :: \"...\"")
+    fmt.println("  ice                            - print version and runnable options")
+    fmt.println("  ice -p                         - print env variables from .env")
+    fmt.println("  ice -p -env:<env_name>         - print env variables from .env.<env_name>")
+    fmt.println("  ice <runnable>                 - run the selected option (with env variables from .env)")
+    fmt.println("  ice <runnable> <..ARGS>        - run with ARGS :: \"...\"")
+    fmt.println("  ice -env:<env_name> <runnable> - run with env variables from .env.<env_name>")
     return
   }
   // parse command args
