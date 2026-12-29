@@ -120,6 +120,7 @@ escape_shell_characters_for_multiline_command :: proc(sb: ^strings.Builder, comm
         if quote_char == '"' && i + 1 < len(command) {
           append_elem(&sb.buf, c)
           append_elem(&sb.buf, command[i + 1])
+          i += 1
           continue
         }
       }
@@ -128,12 +129,14 @@ escape_shell_characters_for_multiline_command :: proc(sb: ^strings.Builder, comm
         if quote_char == '\'' && i + 1 < len(command) {
           append_elem(&sb.buf, c)
           append_elem(&sb.buf, command[i + 1])
+          i += 1
           continue
         }
       } else {
         if quote_char == '"' && i + 1 < len(command) {
           append_elem(&sb.buf, c)
           append_elem(&sb.buf, command[i + 1])
+          i += 1
           continue
         }
       }
@@ -141,8 +144,8 @@ escape_shell_characters_for_multiline_command :: proc(sb: ^strings.Builder, comm
       if quote_char == 0 {
         if i + 1 < len(command) && command[i + 1] == '\n' {
           // Windows
-          i += 1
           fmt.sbprintf(sb, " %v%v", escape_char, newline)
+          i += 1
           continue
         } else {
           // Mac
