@@ -69,94 +69,6 @@ parse_int :: proc(src: string, i: int) -> (i64, int) {
     return value, j
   }
 }
-/* Parse string and keep escape characters */
-parse_string_keep_escaped :: proc(src: string, i: int) -> (string, int) {
-  i := i
-  sb: strings.Builder
-  start_char := src[i]
-  assert(start_char == '"' || start_char == '\'')
-  j := i + 1
-  i = i + 1
-  for j < len(src) {
-    char := src[j]
-    if char == '\\' {
-      if j + 1 < len(src) {
-        fmt.sbprint(&sb, src[i:j + 2])
-        i = j + 2
-        j = j + 2
-      }
-    } else if char == start_char {
-      break
-    }
-    j += 1
-  }
-  fmt.sbprint(&sb, src[i:j])
-  return strings.to_string(sb), min(j + 1, len(src))
-}
-parse_string_evaluate_escapes :: proc(src: string, i: int) -> (string, int) {
-  i := i
-  sb: strings.Builder
-  start_char := src[i]
-  assert(start_char == '"' || start_char == '\'')
-  j := i + 1
-  i = i + 1
-  for j < len(src) {
-    char := src[j]
-    if char == '\\' {
-      fmt.sbprint(&sb, src[i:j])
-      if j + 1 < len(src) {
-        next_char := src[j + 1]
-        switch next_char {
-        case 't':
-          fmt.sbprint(&sb, '\t')
-        case 'n':
-          fmt.sbprint(&sb, '\n')
-        case 'v':
-          fmt.sbprint(&sb, '\v')
-        case 'f':
-          fmt.sbprint(&sb, '\f')
-        case 'r':
-          fmt.sbprint(&sb, '\r')
-        case:
-          fmt.sbprint(&sb, rune(next_char))
-        }
-        i = j + 2
-        j = j + 2
-      } else {
-        fmt.sbprint(&sb, "\\\\")
-      }
-    } else if char == start_char {
-      break
-    }
-    j += 1
-  }
-  fmt.sbprint(&sb, src[i:j])
-  return strings.to_string(sb), min(j + 1, len(src))
-}
-escape_shell_characters_for_double_quoted_string :: proc(sb: ^strings.Builder, value: string) {
-  for char_u32 in value {
-    if char_u32 == '"' {
-      when ODIN_OS == .Windows {
-        fmt.sbprint(sb, '`')
-      } else {
-        fmt.sbprint(sb, '\\')
-      }
-    }
-    fmt.sbprint(sb, char_u32)
-  }
-}
-escape_shell_characters_for_single_quoted_string :: proc(sb: ^strings.Builder, value: string) {
-  for char_u32 in value {
-    if char_u32 == '\'' {
-      when ODIN_OS == .Windows {
-        fmt.sbprint(sb, '\'')
-      } else {
-        fmt.sbprint(sb, "'\\'") // who designed this...
-      }
-    }
-    fmt.sbprint(sb, char_u32)
-  }
-}
 parent_node_is_expression :: proc(parent_node: ^lib.ASTNode) -> bool {
   //fmt.printfln("parent_node: %v", parent_node)
   if parent_node == nil {return false}
@@ -915,8 +827,11 @@ run_interpreter :: proc(parent: ^lib.ASTNode, data: ^InterpreterData) {
           fmt.printfln("cd %v", data.working_directory)
           return
         }
-        fmt.println(command)
-        return_code := execute_command(command, is_optional, data)
+        multiline_command_sb := strings.builder_make()
+        escape_shell_characters_for_multiline_command(&multiline_command_sb, command, data.terminal)
+        multiline_command := strings.to_string(multiline_command_sb)
+        fmt.println(multiline_command)
+        return_code := execute_command(multiline_command, is_optional, data)
         if !is_optional && return_code != 0 {
           report_error("%v: Got return code %v, aborting.", get_location_of(node), return_code)
         }

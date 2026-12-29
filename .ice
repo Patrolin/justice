@@ -13,6 +13,11 @@ test-optional:
   echo "continued"
   ./fail.ps1
   echo "--- UNREACHABLE ---"
+test-multiline:
+  INNER :: "hello\nworld"
+  CMD :: "echo \"$$INNER\"
+    bar"
+  $$CMD
 test-args: // ice test-args foo bar
   echo "ARGS: $$ARGS"
   echo "$$FIRST_ARG -- $$REST_ARGS"
