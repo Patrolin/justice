@@ -23,7 +23,7 @@ build:
 - [Operators](#operators)
 
 ## Variables
-```c
+```
 MY_ECHO :: "echo"   // declare string constant
 values := "foo bar" // set string variable
 $var := "0.3"       // set environment variable
