@@ -134,7 +134,7 @@ pwd:
   if (OS_WINDOWS) PWD :: "$(pwd).Path"
   if (!OS_WINDOWS) PWD :: "$(pwd)"
   echo $$PWD
-  /* Run in a subdirectory */
+  /* Run in subdirectory */
   cd src
   echo $$PWD
   /* Run in project root again */
