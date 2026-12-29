@@ -56,7 +56,24 @@ optional:
   /* Run command, and stop if the return code is nonzero */
   ./fail.ps1
   echo "Fail!" // never runs
-parse:
+print-terminal:
+  if (TERM_POWERSHELL1) echo "Powershell v1"
+  if (TERM_POWERSHELL2) echo "Powershell v2"
+  if (TERM_SH) echo "sh"
+print-os:
+  echo "OS_WINDOWS: $$OS_WINDOWS, OS_LINUX: $$OS_LINUX, OS_MAC: $$OS_MAC, OS_BSD: $$OS_BSD"
+  IS_UNIX :: OS_LINUX | OS_MAC || OS_BSD
+  NOT_WINDOWS :: !OS_WINDOWS
+  echo "OS_LINUX | OS_MAC || OS_BSD: $$IS_UNIX, !OS_WINDOWS: $$NOT_WINDOWS"
+  if (OS_WINDOWS) echo "Windows!"
+  if (OS_LINUX) echo "Linux!"
+  if (IS_UNIX) echo "Unix!"
+  if (!OS_WINDOWS) echo "Not Windows!"
+print-generic:
+  Foo := 1
+  if Foo Foo := 2
+  echo $$Foo
+parsing:
   /* strings */
   FOO := "evaluate\nescapes
     Л"
@@ -73,9 +90,7 @@ parse:
   echo "$BAR"
   $BAZ :: -123
   echo "$BAZ"
-plus: // TODO: test operators
-  Baz := "1" + 2 // Error: Unsupported operator + between string(1) and int(1)
-string:
+formatting:
   // parsing
   FOO := "evaluate\nescapes"
   echo "$$FOO"
@@ -101,6 +116,19 @@ string:
   $BAR := "e'v\"il"
   BAR_ESCAPED :: "$'BAR"
   echo "$$$"BAR = '$$"BAR_ESCAPED'"
+operators:
+  // TODO: test operators
+  /* Concat args operator */
+  FOO := "hello" . "world"
+  echo "$$FOO"
+  FOO := "hello " . "world"
+  echo "$$FOO"
+  FOO := "hello" . ""
+  echo "$$FOO"
+  FOO := "" . "world"
+  echo "$$FOO"
+  /* Error: Unsupported operator + between string(1) and int(1) */
+  Baz := "1" + 2
 pwd:
   /* Run in project root */
   if (OS_WINDOWS) PWD :: "$(pwd).Path"
@@ -112,29 +140,3 @@ pwd:
   /* Run in project root again */
   cd /
   echo $$PWD
-print-os:
-  echo "OS_WINDOWS: $$OS_WINDOWS, OS_LINUX: $$OS_LINUX, OS_MAC: $$OS_MAC, OS_BSD: $$OS_BSD"
-  IS_UNIX :: OS_LINUX | OS_MAC || OS_BSD
-  NOT_WINDOWS :: !OS_WINDOWS
-  echo "OS_LINUX | OS_MAC || OS_BSD: $$IS_UNIX, !OS_WINDOWS: $$NOT_WINDOWS"
-  if (OS_WINDOWS) echo "Windows!"
-  if (OS_LINUX) echo "Linux!"
-  if (IS_UNIX) echo "Unix!"
-  if (!OS_WINDOWS) echo "Not Windows!"
-print-terminal:
-  if (TERM_POWERSHELL1) echo "Powershell v1"
-  if (TERM_POWERSHELL2) echo "Powershell v2"
-  if (TERM_SH) echo "sh"
-generic-if:
-  Foo := 1
-  if Foo Foo := 2
-  echo $$Foo
-concat-args:
-  FOO := "hello" . "world"
-  echo "$$FOO"
-  FOO := "hello " . "world"
-  echo "$$FOO"
-  FOO := "hello" . ""
-  echo "$$FOO"
-  FOO := "" . "world"
-  echo "$$FOO"
