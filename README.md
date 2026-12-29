@@ -90,6 +90,7 @@ print-os:
 
 ## String formatting
 ```c
+string:
   /* Escape chars */
   Foo := "hello\nworld" // declare string, evaluating escape chars
   Foo := 'hello\nworld' // declare string, preserving escape chars (\t\n\v\f\r)
@@ -109,6 +110,7 @@ print-os:
 
 ## Operators
 ```c
+operators:
   /* string */
   WORLD :: "world"
   FOO := "Hello, " + "$$WORLD" // concatenate strings
