@@ -90,7 +90,7 @@ print-os:
 
 ## String formatting
 ```c
-string:
+strings:
   /* Escape chars */
   Foo := "hello\nworld" // declare string, evaluating escape chars
   Foo := 'hello\nworld' // declare string, preserving escape chars (\t\n\v\f\r)
