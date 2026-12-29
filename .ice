@@ -72,58 +72,64 @@ print-generic:
   echo $$Foo
 parsing:
   /* strings */
-  FOO := "evaluate\nescapes
+  Foo := "evaluate\nescapes
     Л"
-  echo "$$FOO"
-  FOO := 'preserve\nescapes
+  echo "$$Foo"
+  Foo := 'preserve\nescapes
     Л'
-  echo "$$FOO"
+  echo "$$Foo"
   /* integers */
-  $FOO := 0
-  echo "$FOO"
-  $FOO := 1
-  echo "$FOO"
+  $Foo := 0
+  echo "$Foo"
+  $Foo := 1
+  echo "$Foo"
   $BAR :: 123
   echo "$BAR"
   $BAZ :: -123
   echo "$BAZ"
 formatting:
-  // parsing
-  FOO := "evaluate\nescapes"
-  echo "$$FOO"
-  FOO := 'preserve\nescapes'
-  echo "$$FOO"
-  // formatting
-  $BAR := 'hello" $(pwd)'
-  echo 'env-s: $BAR'
-  echo "env-s: $"BAR"
-  echo 'env-s: $'BAR'
-  $BAR := "hello' $(pwd)"
-  echo "env-D: $BAR"
-  echo "env-D: $"BAR"
-  echo 'env-D: $'BAR'
-  FOO := 'hello" $(pwd)'
-  echo 'var-s: $$FOO'
-  echo "var-s: $$"FOO"
-  echo 'var-s: $$'FOO'
-  FOO := "hello' $(pwd)"
-  echo "var-D: $$FOO"
-  echo "var-D: $$"FOO"
-  echo 'var-D: $$'FOO'
-  $BAR := "e'v\"il"
-  BAR_ESCAPED :: "$'BAR"
-  echo "$$$"BAR = '$$"BAR_ESCAPED'"
+  /* Escape chars */
+  Foo := "evaluate\nescapes"
+  echo "$$Foo"
+  Foo := 'preserve\nescapes'
+  echo "$$Foo"
+  /* Env variables */
+  $Bar := 'hello" $(pwd)'
+  echo 'env-s: $Bar'
+  echo "env-s: $"Bar"
+  echo 'env-s: $'Bar'
+  $Bar := "hello' $(pwd)"
+  echo "env-D: $Bar"
+  echo "env-D: $"Bar"
+  echo 'env-D: $'Bar'
+  /* Variables */
+  Foo := 'hello" $(pwd)'
+  echo 'var-s: $$Foo'
+  echo "var-s: $$"Foo"
+  echo 'var-s: $$'Foo'
+  Foo := "hello' $(pwd)"
+  echo "var-D: $$Foo"
+  echo "var-D: $$"Foo"
+  echo 'var-D: $$'Foo'
+  /* Nested escapes */
+  $Bar := "e'v\"il"
+  Bar_escaped :: "$'Bar"
+  echo "$$$"Bar = '$$"Bar_escaped'"
+  /* Escape escape */
+  if (OS_WINDOWS) Foo := '`'
+  if (!OS_WINDOWS) Foo := '\'
+  echo "$$"Foo"
 operators-string:
   // TODO: test operators
   /* Concat args operator */
-  FOO := "hello" . "world"
-  echo "$$FOO"
-  FOO := "hello " . "world"
-  echo "$$FOO"
-  FOO := "hello" . ""
-  echo "$$FOO"
-  FOO := "" . "world"
-  echo "$$FOO"
+  Foo := "hello" . "world"
+  echo "$$Foo"
+  Foo := "hello " . "world"
+  echo "$$Foo"
+  Foo := "hello" . ""
+  echo "$$Foo"
+  Foo := "" . "world"
+  echo "$$Foo"
   /* Error: Unsupported operator + between string(1) and int(1) */
   Baz := "1" + 2
 operators-assign:
