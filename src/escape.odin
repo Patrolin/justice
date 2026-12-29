@@ -94,6 +94,7 @@ get_single_quote_escape :: proc() -> string {
 escape_shell_characters_for_double_quoted_string :: proc(sb: ^strings.Builder, value: string) {
   escape_char := get_shell_escape_char()
   for char_u32 in value {
+    // NOTE: "`cmd`" means "$(cmd)" on Linux, so we always escape `
     if char_u32 == '"' || char_u32 == '`' || char_u32 == escape_char {fmt.sbprint(sb, escape_char)}
     fmt.sbprint(sb, char_u32)
   }
