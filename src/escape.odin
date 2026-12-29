@@ -7,30 +7,29 @@ parse_string_keep_escaped :: proc(src: string, i: int) -> (string, int) {
   i := i
   sb: strings.Builder
   start_char := src[i]
-  assert(start_char == '"' || start_char == '\'')
+  assert(start_char == '\'')
+  // NOTE: Windows semantics: '' strings keep every character, ' are escaped as two ' chars
   j := i + 1
-  i = i + 1
   for j < len(src) {
     char := src[j]
-    if char == '\\' {
-      if j + 1 < len(src) {
-        fmt.sbprint(&sb, src[i:j + 2])
-        i = j + 2
-        j = j + 2
+    if char == '\'' {
+      if j + 1 < len(src) && src[j + 1] == '\'' {
+        append_elem(&sb.buf, '\'')
+        j += 2
+        continue
       }
-    } else if char == start_char {
       break
     }
+    append_elem(&sb.buf, char)
     j += 1
   }
-  fmt.sbprint(&sb, src[i:j])
   return strings.to_string(sb), min(j + 1, len(src))
 }
 parse_string_evaluate_escapes :: proc(src: string, i: int) -> (string, int) {
   i := i
   sb: strings.Builder
   start_char := src[i]
-  assert(start_char == '"' || start_char == '\'')
+  assert(start_char == '"')
   j := i + 1
   i = i + 1
   for j < len(src) {
@@ -95,7 +94,7 @@ get_single_quote_escape :: proc() -> string {
 escape_shell_characters_for_double_quoted_string :: proc(sb: ^strings.Builder, value: string) {
   escape_char := get_shell_escape_char()
   for char_u32 in value {
-    if char_u32 == '"' {fmt.sbprint(sb, escape_char)}
+    if char_u32 == '"' || char_u32 == '`' || char_u32 == escape_char {fmt.sbprint(sb, escape_char)}
     fmt.sbprint(sb, char_u32)
   }
 }

@@ -91,9 +91,10 @@ print-os:
 ## String formatting
 ```c
 formatting:
-  /* Escape chars */
-  Foo := "hello\nworld" // declare string, evaluating escape chars
-  Foo := 'hello\nworld' // declare string, preserving escape chars (\t\n\v\f\r)
+  /* string, evaluating escape chars, " is escaped as \" */
+  Foo := "hello\n\"world\""
+  /* raw string - preserve escape chars (\t\n\v\f\r), ' is escaped as '' */
+  Foo := 'hello\n''world'''
   /* Env variables  */
   $bar := "foo"         // set environment variable
   echo $bar             // paste environment variable directly

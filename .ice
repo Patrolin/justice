@@ -88,11 +88,12 @@ parsing:
   $BAZ :: -123
   echo "$BAZ"
 formatting:
-  /* Escape chars */
-  Foo := "evaluate\nescapes"
-  echo "$$Foo"
-  Foo := 'preserve\nescapes'
-  echo "$$Foo"
+  /* string, evaluating escape chars (\t\n\v\f\r), " is escaped as \" */
+  Foo := "hello\n\"world\""
+  echo "$$"Foo"
+  /* raw string - preserving escape chars (\t\n\v\f\r), ' is escaped as '' */
+  Foo := 'hello\n''world'''
+  echo "$$"Foo"
   /* Env variables */
   $Bar := 'hello" $(pwd)'
   echo 'env-s: $Bar'
@@ -116,9 +117,12 @@ formatting:
   Bar_escaped :: "$'Bar"
   echo "$$$"Bar = '$$"Bar_escaped'"
   /* Escape escape */
-  if (OS_WINDOWS) Foo := '`'
-  if (!OS_WINDOWS) Foo := '\'
+  Foo := '`'
   echo "$$"Foo"
+  echo '$$'Foo'
+  Foo := '\'
+  echo "$$"Foo"
+  echo '$$'Foo'
 operators-string:
   // TODO: test operators
   /* Concat args operator */
