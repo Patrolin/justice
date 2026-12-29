@@ -12,8 +12,7 @@ build:
   odin build src -o:speed -source-code-locations:none $$ARGS
 ```
 - `ice` - print version and runnable options
-- `ice <runnable>` - run the selected option
-- `ice <runnable> <..ARGS>` - run the selected option with `ARGS :: "..."`
+- `ice <runnable> [..ARGS]` - run the selected option
 
 ## Contents
 - [Variables](#variables)
@@ -131,7 +130,7 @@ print-os:
 
 ## Todo list (do we need any of these?)
 - `FOO += " -arg"`, `FOO .= "-arg"`
-- show `<..ARGS>` if command uses `$$ARGS` or `$$REST_ARGS` (and remove `$$FIRST_ARG`)
+- show `[..ARGS]` if command uses `$$ARGS` or `$$REST_ARGS` (and remove `$$FIRST_ARG`)
 - allow comments on same line as a command
 - builtin commands for cleaning dirs safely
 - custom flags before `<runnable>` as `foo :: flag`
