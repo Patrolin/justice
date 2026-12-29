@@ -92,7 +92,7 @@ execute_command :: proc(node: ^lib.ASTNode, command: string, is_optional: bool, 
       when ODIN_OS == .Windows {
         directory_does_not_exist = err == .DIRECTORY
       } else {
-        directory_does_not_exist = err == .ENOTDIR
+        directory_does_not_exist = err == .ENOTDIR || err == .ENOENT
       }
     }
     if directory_does_not_exist {
