@@ -145,7 +145,6 @@ pwd:
 - Build with `odin run src -out:ice-debug.exe -- release`.
 
 ## Todo list (do we need any of these?)
-- `FOO += " -arg"`, `FOO .= "-arg"`
 - show `[..ARGS]` if command uses `$$ARGS` or `$$REST_ARGS` (and remove `$$FIRST_ARG`)
 - builtin commands for cleaning dirs safely
 - allow single line comments on same line as a command?
