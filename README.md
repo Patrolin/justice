@@ -112,7 +112,7 @@ WORLD :: "world"
 operators:
   /* string */
   FOO := "Hello, " + "$$WORLD" // concatenate strings
-  FOO := "cmd" . "-arg -arg2"  // concatenate args (inserting a space in between if there isn't one already and both strings are not empty)
+  FOO := "cmd" . "-arg -arg2"  // concatenate args (insert space if there isn't one and both strings are not empty)
   /* int */
   BAR := 1 + 1 // addition
   BAR := 1 - 1 // subtraction
