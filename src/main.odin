@@ -7,8 +7,8 @@ import "core:os"
 import "core:strings"
 import "lib"
 
-VERSION :: #config(VERSION, "v0")
-IS_DEBUG_VERSION :: VERSION == "debug"
+VERSION :: #config(VERSION, "vDebug")
+IS_DEBUG_VERSION :: VERSION == "vDebug"
 
 // parser
 TokenType :: enum {
@@ -17,7 +17,10 @@ TokenType :: enum {
   Newline,
   Runnable,
   DeclareConstant,
-  DeclareAssignment,
+  DeclareAssign,
+  PlusAssign,
+  MinusAssign,
+  ConcatArgsAssign,
   IfStatement,
   BitAnd,
   ConcatArgs,
@@ -74,17 +77,7 @@ parent_node_is_expression :: proc(parent_node: ^lib.ASTNode) -> bool {
   //fmt.printfln("parent_node: %v", parent_node)
   if parent_node == nil {return false}
   #partial switch TokenType(parent_node.type) {
-  case .DeclareConstant,
-       .DeclareAssignment,
-       .BitAnd,
-       .ConcatArgs,
-       .Plus,
-       .Minus,
-       .BitOr,
-       .LogicalAnd,
-       .LogicalOr,
-       .LogicalNot,
-       .LeftBracket:
+  case .DeclareConstant, .DeclareAssign, .BitAnd, .ConcatArgs, .Plus, .Minus, .BitOr, .LogicalAnd, .LogicalOr, .LogicalNot, .LeftBracket:
     return true
   case:
     return false
@@ -207,6 +200,9 @@ parse_ice :: proc(
     j = lib.index_after_ascii_char(parser.str, j, ' ')
     if lib.starts_with(parser.str[j:], "::") ||
        lib.starts_with(parser.str[j:], ":=") ||
+       lib.starts_with(parser.str[j:], "+=") ||
+       lib.starts_with(parser.str[j:], "-=") ||
+       lib.starts_with(parser.str[j:], ".=") ||
        (prev_node != nil && TokenType(prev_node.type) == .IfStatement && prev_node.left == nil) {
       token.type = int(TokenType.Name)
       op_type = lib.OpType.Value
@@ -234,7 +230,7 @@ parse_ice :: proc(
       token.type = int(TokenType.DeclareConstant)
       precedence = 4
     } else if token.slice == ":=" {
-      token.type = int(TokenType.DeclareAssignment)
+      token.type = int(TokenType.DeclareAssign)
       precedence = 4
     } else {
       lib.report_parser_error(parser, fmt.tprintf("Invalid operator '%v'", token.slice))
@@ -251,16 +247,27 @@ parse_ice :: proc(
       precedence = 17
     }
   case '+':
-    token.slice = parser.str[i:i + 1]
-    token.type = int(TokenType.Plus)
-    precedence = 16
+    if i + 1 < len(parser.str) && parser.str[i + 1] == '=' {
+      token.slice = parser.str[i:i + 2]
+      token.type = int(TokenType.PlusAssign)
+      precedence = 4
+    } else {
+      token.slice = parser.str[i:i + 1]
+      token.type = int(TokenType.Plus)
+      precedence = 16
+    }
   case '-':
     value, j := parse_int(parser.str, i)
     if j != i {
+      // negative integer
       token.slice = parser.str[i:j]
       token.type = int(TokenType.Int)
       token.user_data = uintptr(value)
       op_type = lib.OpType.Value
+    } else if i + 1 < len(parser.str) && parser.str[i + 1] == '=' {
+      token.slice = parser.str[i:i + 2]
+      token.type = int(TokenType.MinusAssign)
+      precedence = 4
     } else {
       token.slice = parser.str[i:i + 1]
       token.type = int(TokenType.Minus)
@@ -281,11 +288,18 @@ parse_ice :: proc(
     token.type = int(TokenType.LogicalNot)
     op_type = .Unary
   case '.':
-    if i + 1 < len(parser.str) && parser.str[i + 1] == ' ' {
-      token.slice = parser.str[i:i + 1]
-      token.type = int(TokenType.ConcatArgs)
-      precedence = 15
-      break
+    if i + 1 < len(parser.str) {
+      if i + 1 < len(parser.str) && parser.str[i + 1] == '=' {
+        token.slice = parser.str[i:i + 2]
+        token.type = int(TokenType.ConcatArgsAssign)
+        precedence = 4
+        break
+      } else if parser.str[i + 1] == ' ' {
+        token.slice = parser.str[i:i + 1]
+        token.type = int(TokenType.ConcatArgs)
+        precedence = 15
+        break
+      }
     }
     fallthrough
   case:
@@ -314,10 +328,10 @@ assertf :: #force_inline proc(condition: bool, format: string, args: ..any, loc 
 }
 @(cold)
 report_error :: proc(format: string, args: ..any, loc := #caller_location) {
-  fmt.printfln(format, ..args)
   when IS_DEBUG_VERSION {
-    fmt.assertf(condition, format, ..args, loc = loc)
+    fmt.assertf(false, format, ..args, loc = loc)
   } else {
+    fmt.printfln(format, ..args)
     os.exit(1)
   }
 }
@@ -346,7 +360,7 @@ get_location_of_index :: proc(index: int, column_offset := 0) -> string {
 get_named_positional_args :: proc(sb: ^strings.Builder, node: ^lib.ASTNode) {
   walk_ast_lines(node, sb, proc(node: ^lib.ASTNode, sb: ^strings.Builder) {
     #partial switch TokenType(node.type) {
-    case .DeclareConstant, .DeclareAssignment:
+    case .DeclareConstant, .DeclareAssign:
       right := node.right
       if TokenType(right.type) == .StringArg {
         name := node.left.slice
@@ -380,7 +394,7 @@ main :: proc() {
   ice_file = string(ice_file_bytes)
   // parse the config
   ast, parse_err, parse_err_i := lib.parse_tree(ice_file, parse_ice)
-  when IS_DEBUG_VERSION {lib.print_ast(ast)}
+  //when IS_DEBUG_VERSION {lib.print_ast(ast)}
   if parse_err != "" {
     report_error("%v: %v", get_location_of(parse_err_i), parse_err)
   }
@@ -848,11 +862,11 @@ run_interpreter :: proc(parent: ^lib.ASTNode, data: ^InterpreterData) {
       case .DeclareConstant:
         declare_readonly = true
         fallthrough
-      case .DeclareAssignment:
+      case .DeclareAssign:
         name := node.left.slice
         if name in data.variables {
-          current_variable := data.variables[name]
-          if current_variable.readonly {
+          variable := data.variables[name]
+          if variable.readonly {
             report_error("%v: Cannot redeclare constant '%v'", get_location_of(node), name)
           }
         }
@@ -863,6 +877,26 @@ run_interpreter :: proc(parent: ^lib.ASTNode, data: ^InterpreterData) {
         case string:
           data.variables[name] = {declare_readonly, expand_string(node, v, data.variables)}
         }
+      case .PlusAssign, .MinusAssign, .ConcatArgsAssign:
+        name := node.left.slice
+        if name not_in data.variables {
+          report_error("%v: Undeclared variable '%v'", get_location_of(node), name)
+        }
+        variable := &data.variables[name]
+        if variable.readonly {
+          report_error("%v: Cannot assign to constant '%v'", get_location_of(node), name)
+        }
+        op_node := node
+        #partial switch TokenType(node.type) {
+        case .PlusAssign:
+          op_node.type = int(TokenType.Plus)
+        case .MinusAssign:
+          op_node.type = int(TokenType.MinusAssign)
+        case .ConcatArgsAssign:
+          op_node.type = int(TokenType.ConcatArgs)
+        }
+        value := eval_expression(op_node, data, false, "")
+        variable.value = value
       case .IfStatement:
         condition := eval_expression_as_bool(node.left, data, true, "")
         then_statement := node.right

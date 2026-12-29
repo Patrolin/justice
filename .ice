@@ -116,7 +116,7 @@ formatting:
   $BAR := "e'v\"il"
   BAR_ESCAPED :: "$'BAR"
   echo "$$$"BAR = '$$"BAR_ESCAPED'"
-operators:
+operators-string:
   // TODO: test operators
   /* Concat args operator */
   FOO := "hello" . "world"
@@ -129,6 +129,11 @@ operators:
   echo "$$FOO"
   /* Error: Unsupported operator + between string(1) and int(1) */
   Baz := "1" + 2
+operators-assign:
+  Foo := "echo\n"
+  Foo += " bar\n"
+  Foo .= "baz"
+  echo "$$Foo"
 pwd:
   /* Run in project root */
   if (OS_WINDOWS) PWD :: "$(pwd).Path"

@@ -73,17 +73,17 @@ optional:
 print-terminal:
   /* Switch based on terminal */
   // execute only if user has powershell 2 (`pwsh`)
-  if (TERM_POWERSHELL2) echo "Powershell 2!"
+  if (TERM_POWERSHELL2) echo "pwsh"
   // execute only if user only has powershell 1 (`powershell`)
-  if (TERM_POWERSHELL1) echo "Powershell 1!"
-  if (TERM_SH) echo "Sh!"
+  if (TERM_POWERSHELL1) echo "powershell"
+  if (TERM_SH) echo "sh"
 print-os:
   /* Switch based on OS */
-  OS := "?"
-  if (OS_WINDOWS) OS := "Windows!"
-  if (OS_LINUX) OS := "Linux!"
-  if (OS_MAC) OS := "Mac!"
-  if (OS_BSD) OS := "BSD!"
+  OS := ""
+  if (OS_WINDOWS) OS := "Windows"
+  if (OS_LINUX) OS := "Linux"
+  if (OS_MAC) OS := "Mac"
+  if (OS_BSD) OS := "BSD"
   echo $$OS
 ```
 - NOTE: `0` and `""` are considered false.
