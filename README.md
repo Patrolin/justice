@@ -126,6 +126,21 @@ operators:
   BAZ := !OS_WINDOWS        // logical not (returns 0 or 1)
 ```
 
+## Directories
+```c
+pwd:
+  /* Run in project root */
+  if (OS_WINDOWS) PWD :: "$(pwd).Path"
+  if (!OS_WINDOWS) PWD :: "$(pwd)"
+  echo $$PWD
+  /* Run in a subdirectory */
+  cd src
+  echo $$PWD
+  /* Run in project root again */
+  cd /
+  echo $$PWD
+```
+
 ## Dev
 - Build with `odin run src -out:ice-debug.exe -- release`.
 

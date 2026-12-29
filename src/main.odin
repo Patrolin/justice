@@ -824,6 +824,19 @@ eval_expression_as_bool :: proc(node: ^lib.ASTNode, data: ^InterpreterData, defa
   }
   return false
 }
+get_safe_dir :: proc(node: ^lib.ASTNode, diff: string, data: ^InterpreterData) -> string {
+  unsafe_dir: string
+  if lib.starts_with(diff, "/") {
+    starting_dir := data.variables["$PWD"].value.(string)
+    unsafe_dir = diff == "/" ? starting_dir : strings.concatenate({starting_dir, diff})
+  } else {
+    unsafe_dir = strings.concatenate({data.working_directory, "/", diff})
+  }
+  if lib.contains(unsafe_dir, "..") {
+    report_error("%v: cd path must not contain \"..\": %v", get_location_of(node), unsafe_dir)
+  }
+  return unsafe_dir
+}
 run_interpreter :: proc(parent: ^lib.ASTNode, data: ^InterpreterData) {
   walk_ast_lines(
     parent,
@@ -865,14 +878,13 @@ run_interpreter :: proc(parent: ^lib.ASTNode, data: ^InterpreterData) {
           report_error("%v: Suspicious command: '%v', aborting.", get_location_of(node), command)
         }
         if command == "cd" || lib.starts_with(command, "cd ") {
-          diff := command[3:]
-          if lib.starts_with(diff, "/") {
-            starting_dir := data.variables["$PWD"].value.(string)
-            data.working_directory = diff == "/" ? starting_dir : strings.concatenate({starting_dir, diff})
-          } else {
-            data.working_directory = strings.concatenate({data.working_directory, "/", diff})
+          if len(command) < 3 {
+            report_error("%v: cd requires a path", get_location_of(node))
           }
-          fmt.printfln("cd %v", data.working_directory)
+          diff := command[3:]
+          new_dir := get_safe_dir(node, diff, data)
+          fmt.printfln("cd %v", new_dir)
+          data.working_directory = new_dir
           return
         }
         multiline_command_sb := strings.builder_make()

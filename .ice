@@ -21,6 +21,11 @@ vars:                // declare runnable
   echo "var: $var"
   $$MY_ECHO $$values
   MY_ECHO :: "cba" // Error: Cannot redeclare constant 'MY_ECHO'
+vars-powershell:
+  $foo :: "1"
+  echo $foo
+  $foo:bar :: "2"
+  echo $foo:bar
 args:
   // ice args src -define:FILE_PATH="songs/name with spaces.wav"
   // ice args src "-define:FILE_PATH=songs/name with spaces.wav"
@@ -34,11 +39,16 @@ args-named: // ice args-named foo wav
   echo "$$FileName.$$Extension"
   Dest := "$$FileName" + "_$$Extension"
   echo $$Dest
-args-multiline: // ice args-multiline
+args-multiline:
   /* Run long command with lots of arguments */
   CMD :: "echo hello
     world"
   $$CMD
+env: // ice -env:example env
+  echo $version
+  echo $foo
+  echo "$bar"
+  echo "$baz"
 optional:
   /* Run command, and continue even if it fails */
   ? ./fail.ps1
@@ -46,16 +56,15 @@ optional:
   /* Run command, and stop if the return code is nonzero */
   ./fail.ps1
   echo "Fail!" // never runs
-env: // ice -env:example env
-  echo $version
-  echo $foo
-  echo "$bar"
-  echo "$baz"
-unicode:
-  echo "Л"
-plus: // TODO: test operators
-  Baz := "1" + 2 // Error: Unsupported operator + between string(1) and int(1)
-int:
+parse:
+  /* strings */
+  FOO := "evaluate\nescapes
+    Л"
+  echo "$$FOO"
+  FOO := 'preserve\nescapes
+    Л'
+  echo "$$FOO"
+  /* integers */
   $FOO := 0
   echo "$FOO"
   $FOO := 1
@@ -64,6 +73,8 @@ int:
   echo "$BAR"
   $BAZ :: -123
   echo "$BAZ"
+plus: // TODO: test operators
+  Baz := "1" + 2 // Error: Unsupported operator + between string(1) and int(1)
 string:
   // parsing
   FOO := "evaluate\nescapes"
@@ -91,19 +102,16 @@ string:
   BAR_ESCAPED :: "$'BAR"
   echo "$$$"BAR = '$$"BAR_ESCAPED'"
 pwd:
-  echo $(pwd).Path
-  echo $PWD
+  /* Run in project root */
+  if (OS_WINDOWS) PWD :: "$(pwd).Path"
+  if (!OS_WINDOWS) PWD :: "$(pwd)"
+  echo $$PWD
+  /* Run in a subdirectory */
   cd src
-  echo $(pwd).Path
-  echo $PWD
+  echo $$PWD
+  /* Run in project root again */
   cd /
-  echo $(pwd).Path
-  echo $PWD
-powershell-vars:
-  $foo :: "1"
-  echo $foo
-  $foo:bar :: "2"
-  echo $foo:bar
+  echo $$PWD
 print-os:
   echo "OS_WINDOWS: $$OS_WINDOWS, OS_LINUX: $$OS_LINUX, OS_MAC: $$OS_MAC, OS_BSD: $$OS_BSD"
   IS_UNIX :: OS_LINUX | OS_MAC || OS_BSD
