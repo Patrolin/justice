@@ -43,6 +43,7 @@ convert-wav:
   Extension :: arg
   ffmpeg -i songs/$$FileName.$$Extension songs/$$FileName.wav
 multiline-command:
+  /* Run long command with lots of arguments */
   CMD :: "echo hello
     world"
   $$CMD
