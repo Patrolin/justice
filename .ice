@@ -12,14 +12,11 @@ release:
   BUILD :: "odin build src -define:VERSION=$version -vet $$ODIN_FLAGS"
   $$BUILD -out:ice.exe
   wsl sh -c "$$BUILD -out:ice-linux-x64"
-vars:                // declare runnable
-  // run command
-  echo hi
-  // run command using a variable
-  echo "values: $$values"
-  // run command using an environment variable
-  echo "var: $var"
-  $$MY_ECHO $$values
+vars:                    // declare runnable
+  echo hi                 # run command
+  echo "values: $$values" # run command using a variable
+  echo "var: $var"        # run command using an environment variable
+  $$MY_ECHO $$values      # run command using variables
   MY_ECHO :: "cba" // Error: Cannot redeclare constant 'MY_ECHO'
 vars-powershell:
   $foo :: "1"

@@ -28,11 +28,11 @@ MY_ECHO :: "echo"   // declare string constant
 values := "foo bar" // set string variable
 $var := "0.3"       // set environment variable
 
-vars:                     // declare runnable
-  echo hi                 // run command
-  echo "values: $$values" // run command using a variable
-  echo "var: $var"        // run command using an environment variable
-  $$MY_ECHO $$values      // run command using variables
+vars:                    // declare runnable
+  echo hi                 # run command
+  echo "values: $$values" # run command using a variable
+  echo "var: $var"        # run command using an environment variable
+  $$MY_ECHO $$values      # run command using variables
 ```
 - `ice -env:<env_name> <runnable>` - run with env variables from `.env.<env_name>`
 - `ice -p` - print env variables from `.env`
