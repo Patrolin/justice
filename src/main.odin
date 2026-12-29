@@ -400,7 +400,7 @@ main :: proc() {
   // parse ice args
   arg_i := 1
   ice_args := struct {
-    show_help:                bool,
+    print_help:               bool,
     print_env_vars:           bool,
     fail_on_missing_env_file: bool,
     env_file_name:            string,
@@ -420,7 +420,7 @@ main :: proc() {
       } else if next_arg == "-p" {
         ice_args.print_env_vars = true
       } else if next_arg == "--help" {
-        ice_args.show_help = true
+        ice_args.print_help = true
       } else {
         report_error("Error: Unknown arg: %v", next_arg)
       }
@@ -431,7 +431,7 @@ main :: proc() {
       break
     }
   }
-  if ice_args.show_help {
+  if ice_args.print_help {
     fmt.printfln("ice %v:", VERSION)
     fmt.println("  ice [..ice_args]                     - print version and runnable options")
     fmt.println("  ice [..ice_args] <runnable> [..ARGS] - run selected option")
