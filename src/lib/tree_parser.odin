@@ -49,7 +49,6 @@ _parser_eat_token :: #force_inline proc(parser: ^TreeParser, token: Token) {
   parser.start += len(token.slice)
   parser.keep_going = parser.start < len(parser.str)
 }
-// TODO: add `file:line:column` prefix to the error
 @(cold)
 report_parser_error :: proc(parser: ^TreeParser, error: string) {
   parser.keep_going = false

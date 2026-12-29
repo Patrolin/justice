@@ -180,7 +180,7 @@ parse_ice :: proc(
     if j < len(parser.str) {
       switch parser.str[j] {
       case '(':
-        lib.report_parser_error(parser, "TODO: function call")
+        lib.report_parser_error(parser, "TODO: function call?")
         return
       }
     }
@@ -411,7 +411,7 @@ main :: proc() {
   rest_args: strings.Builder
   args: strings.Builder
   if arg_i < len(os_args) {
-    // TODO: remove `FIRST_ARG`, `REST_ARGS`, and just have `SrcFile :: arg`, `REST_ARGS` visible in `ice`
+    // TODO: remove `FIRST_ARG`, and just have `SrcFile :: arg`, `REST_ARGS` visible in `ice`
     // `FIRST_ARG`
     first_arg = os_args[arg_i]
     // `REST_ARGS`
