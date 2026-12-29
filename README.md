@@ -72,10 +72,8 @@ optional:
 ```c
 print-terminal:
   /* Switch based on terminal */
-  // execute only if user has powershell 2 (`pwsh`)
-  if (TERM_POWERSHELL2) echo "pwsh"
-  // execute only if user only has powershell 1 (`powershell`)
-  if (TERM_POWERSHELL1) echo "powershell"
+  if (TERM_POWERSHELL2) echo "pwsh" # execute when user has powershell 2 (`pwsh`)
+  if (TERM_POWERSHELL1) echo "powershell" # execute when user only has powershell 1 (`powershell`)
   if (TERM_SH) echo "sh"
 print-os:
   /* Switch based on OS */
