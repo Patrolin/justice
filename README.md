@@ -107,17 +107,20 @@ WORLD :: "world"
 
 operators:
   /* string */
-  FOO := "Hello, " + "$$WORLD" // concatenate strings
-  FOO := "cmd" . "-arg -arg2"  // concatenate args (insert space if there isn't one and both strings are not empty)
+  Foo := "Hello, " + "$$WORLD" // concatenate strings
+  Foo := "cmd" . "-arg -arg2"  // concatenate args (insert space between if there isn't one and both strings are not empty)
+  echo "Foo: $$Foo"
   /* int */
-  BAR := 1 + 1 // addition
-  BAR := 1 - 1 // subtraction
-  BAR := 1 & 3 // bitwise and
-  BAR := 1 | 2 // bitwise or
+  Bar := 1 + 1 // addition
+  Bar := 1 - 1 // subtraction
+  Bar := 1 & 3 // bitwise and
+  Bar := 1 | 2 // bitwise or
+  echo "Bar: $$Bar"
   /* int or string */
-  BAZ := OS_LINUX && OS_MAC // logical and (returns 0 or 1)
-  BAZ := OS_LINUX || OS_MAC // logical or (returns 0 or 1)
-  BAZ := !OS_WINDOWS        // logical not (returns 0 or 1)
+  Baz := OS_LINUX && OS_MAC // logical and (returns 0 or 1)
+  Baz := OS_LINUX || OS_MAC // logical or (returns 0 or 1)
+  Baz := !OS_WINDOWS        // logical not (returns 0 or 1)
+  echo "Baz: $$Baz"
 ```
 
 ## Directories
