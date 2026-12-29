@@ -42,6 +42,10 @@ convert-wav:
   FileName :: arg
   Extension :: arg
   ffmpeg -i songs/$$FileName.$$Extension songs/$$FileName.wav
+multiline-command:
+  CMD :: "echo hello
+    world"
+  $$CMD
 fail:
   /* Run command, and stop if the return code is nonzero */
   exit 1
