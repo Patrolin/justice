@@ -110,11 +110,12 @@ formatting:
 
 ## Operators
 ```c
+WORLD :: "world"
+
 operators:
   /* string */
-  WORLD :: "world"
   FOO := "Hello, " + "$$WORLD" // concatenate strings
-  FOO := "cmd" . "-arg -arg2" // concatenate args (inserting a space in between if there isn't one already and both strings are not empty)
+  FOO := "cmd" . "-arg -arg2"  // concatenate args (inserting a space in between if there isn't one already and both strings are not empty)
   /* integer */
   BAR := 1 + 1 // addition
   BAR := 1 - 1 // subtraction
