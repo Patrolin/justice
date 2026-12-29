@@ -21,6 +21,7 @@ build:
 - [Terminal/OS](#terminalos)
 - [String formatting](#string-formatting)
 - [Operators](#operators)
+- [Directories](#directories)
 
 ## Variables
 ```
