@@ -399,10 +399,15 @@ main :: proc() {
   }
   // parse ice args
   arg_i := 1
-  print_env_vars := false
-  fail_on_missing_env_file := false
-  env_file_name := ".env"
-  selected_runnable_name := ""
+  ice_args := struct {
+    show_help:                bool,
+    print_env_vars:           bool,
+    fail_on_missing_env_file: bool,
+    env_file_name:            string,
+    selected_runnable_name:   string,
+  } {
+    env_file_name = ".env",
+  }
   os_args := get_command_line_args()
   for arg_i < len(os_args) {
     next_arg := os_args[arg_i]
@@ -410,19 +415,28 @@ main :: proc() {
       if len(next_arg) >= 2 && next_arg[1] == '/' {
         /* noop */
       } else if strings.starts_with(next_arg, "-env:") {
-        env_file_name = strings.concatenate({".env.", next_arg[5:]})
-        fail_on_missing_env_file = true
+        ice_args.env_file_name = strings.concatenate({".env.", next_arg[5:]})
+        ice_args.fail_on_missing_env_file = true
       } else if next_arg == "-p" {
-        print_env_vars = true
+        ice_args.print_env_vars = true
+      } else if next_arg == "--help" {
+        ice_args.show_help = true
       } else {
         report_error("Error: Unknown arg: %v", next_arg)
       }
       arg_i += 1
     } else {
-      selected_runnable_name = next_arg
+      ice_args.selected_runnable_name = next_arg
       arg_i += 1
       break
     }
+  }
+  if ice_args.show_help {
+    fmt.printfln("ice %v:", VERSION)
+    fmt.println("  ice - print version and runnable options")
+    fmt.println("  ice <runnable> - run the selected option")
+    fmt.println("  ice <runnable> <..ARGS> - run the selected option with ARGS :: \"...\"")
+    return
   }
   // parse command args
   data := InterpreterData{}
@@ -476,9 +490,9 @@ main :: proc() {
     data.variables[fmt.tprintf("$%v", key)] = Variable{true, value}
   }
   // add `.env` file
-  env_file, env_file_err := os.read_entire_file_from_path(env_file_name, allocator = context.allocator)
-  if fail_on_missing_env_file {
-    assert(env_file_err == nil, fmt.tprintf("Failed to open %v", env_file_name))
+  env_file, env_file_err := os.read_entire_file_from_path(ice_args.env_file_name, allocator = context.allocator)
+  if ice_args.fail_on_missing_env_file {
+    assert(env_file_err == nil, fmt.tprintf("Failed to open %v", ice_args.env_file_name))
   }
   debug_env_file_vars: map[string]string
   if env_file_err == nil {
@@ -527,17 +541,17 @@ main :: proc() {
   // get setup code
   setup := ast.left
   // print help text
-  if selected_runnable_name == "" {
+  if ice_args.selected_runnable_name == "" {
     fmt.printfln("ice %v:", VERSION)
     for runnable_name in runnables_list {
       sb := strings.builder_make()
-      fmt.sbprintf(&sb, "- ice %v", runnable_name)
+      fmt.sbprintf(&sb, "  ice %v", runnable_name)
       get_named_positional_args(&sb, setup)
       runnable := runnables_map[runnable_name]
       get_named_positional_args(&sb, runnable)
       fmt.println(strings.to_string(sb))
     }
-    if print_env_vars {
+    if ice_args.print_env_vars {
       for k, v in debug_env_file_vars {
         fmt.printf("$%v := \"%v\"\n", k, v)
       }
@@ -547,8 +561,8 @@ main :: proc() {
   // run the user setup code
   run_interpreter(setup, &data)
   // run the selected runnable
-  selected_runnable, runnable_exists := runnables_map[selected_runnable_name]
-  assertf(runnable_exists, "Error: Runnable '%v' does not exist", selected_runnable_name)
+  selected_runnable, runnable_exists := runnables_map[ice_args.selected_runnable_name]
+  assertf(runnable_exists, "Error: Runnable '%v' does not exist", ice_args.selected_runnable_name)
   run_interpreter(selected_runnable, &data)
 }
 
