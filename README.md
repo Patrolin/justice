@@ -148,6 +148,6 @@ pwd:
 ## Todo list (do we need any of these?)
 - show `[..ARGS]` if command uses `$$ARGS` or `$$REST_ARGS` (and remove `$$FIRST_ARG`)
 - builtin commands for cleaning dirs safely
-- allow single line comments on same line as a command?
+- allow `#` comments outside of commands
 - custom flags before `<runnable>` as `foo :: flag`
 - ability to run substeps via `! step <..ARGS>`
