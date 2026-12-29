@@ -97,8 +97,8 @@ format-vars:
   echo "$$"Foo"  # format variable for "" terminal strings (escaping `"\)
   echo '$$'Foo'  # format variable for '' terminal strings (escaping ')
 format-nested:
-  Foo_escaped :: "$'Foo"            // escape for inner '' string
-  echo "$$$"Foo = '$$"Foo_escaped'" // print name and escape for outer "" string
+  Foo_escaped :: "$'Foo"           // escape for inner '' string
+  echo "$$$"Foo = '$$"Foo_escaped'" # print name and escape for outer "" string
 ```
 
 ## Operators
