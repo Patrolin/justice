@@ -15,8 +15,7 @@ test-optional:
   echo "--- UNREACHABLE ---"
 test-multiline:
   INNER :: "hello\nworld"
-  CMD :: "echo \"$$INNER\"
-    bar"
+  CMD :: "echo \"$$INNER\"\nbar"
   $$CMD
 test-args: // ice test-args foo bar
   echo "ARGS: $$ARGS"

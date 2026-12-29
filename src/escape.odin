@@ -55,6 +55,7 @@ parse_string_evaluate_escapes :: proc(src: string, i: int) -> (string, int) {
         }
         i = j + 2
         j = j + 2
+        continue
       } else {
         fmt.sbprint(&sb, "\\\\")
       }
