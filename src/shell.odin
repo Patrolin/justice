@@ -3,6 +3,7 @@ import "base:runtime"
 import "core:fmt"
 import "core:os"
 import "core:strings"
+import "lib"
 
 // get command line args
 get_command_line_args :: proc(allocator := context.temp_allocator) -> []string {
@@ -59,7 +60,7 @@ _build_environment_block :: proc(environment: []string, allocator: runtime.Alloc
 }
 
 @(require_results)
-execute_command :: proc(command: string, is_optional: bool, data: ^InterpreterData) -> int {
+execute_command :: proc(node: ^lib.ASTNode, command: string, is_optional: bool, data: ^InterpreterData) -> int {
   env: [dynamic]string
   for key, variable in data.variables {
     if key[0] == '$' {
@@ -83,6 +84,20 @@ execute_command :: proc(command: string, is_optional: bool, data: ^InterpreterDa
     working_dir = data.working_directory,
   })
   if !is_optional {
+    directory_does_not_exist := false
+    #partial switch err in process_create_err {
+    case os.General_Error:
+      directory_does_not_exist = err == .Not_Exist
+    case os.Platform_Error:
+      when ODIN_OS == .Windows {
+        directory_does_not_exist = err == .DIRECTORY
+      } else {
+        directory_does_not_exist = err == .ENOTDIR
+      }
+    }
+    if directory_does_not_exist {
+      report_error("%v: Directory does not exist: %v", get_location_of(node), data.working_directory)
+    }
     fmt.assertf(process_create_err == nil, "create_process_err: %v", process_create_err)
   }
   state, process_wait_err := os.process_wait(process)

@@ -152,3 +152,6 @@ pwd:
   /* Run in project root again */
   cd /
   echo $$PWD
+cba:
+  cd Bar
+  echo $(pwd).Path

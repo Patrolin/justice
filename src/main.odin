@@ -925,7 +925,7 @@ run_interpreter :: proc(parent: ^lib.ASTNode, data: ^InterpreterData) {
         escape_shell_characters_for_multiline_command(&multiline_command_sb, command, data.terminal)
         multiline_command := strings.to_string(multiline_command_sb)
         fmt.println(multiline_command)
-        return_code := execute_command(multiline_command, is_optional, data)
+        return_code := execute_command(node, multiline_command, is_optional, data)
         if !is_optional && return_code != 0 {
           report_error("%v: Got return code %v, aborting.", get_location_of(node), return_code)
         }
