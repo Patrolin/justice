@@ -113,3 +113,10 @@ test-generic-if:
   Foo := 1
   if Foo Foo := 2
   echo $$Foo
+test-concat-args:
+  FOO := "hello " . "world"
+  echo "$$FOO"
+  FOO := "hello" . ""
+  echo "$$FOO"
+  FOO := "" . "world"
+  echo "$$FOO"

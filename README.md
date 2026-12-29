@@ -1,7 +1,7 @@
 # ice
 Ice is an OS-agnostic build system with basic scripting funcionality.
 
-## Intro
+## Usage
 Create a `.ice` file in your project root with some runnable options:
 ```
 run:
@@ -94,26 +94,28 @@ print-terminal:
 ```c
   /* string */
   WORLD :: "world"
-  STR2 :: "Hello, " + "$$WORLD" // concatenation
+  FOO := "Hello, " + "$$WORLD" // concatenate strings
+  FOO := "cmd" . "-arg -arg2" // concatenate args (inserting a space in between if there isn't one already and both strings are not empty)
 
   /* integer */
-  FOO := 1 + 1 // addition
-  FOO := 1 - 1 // subtraction
-  FOO := 1 & 3 // bitwise and
-  FOO := 1 | 2 // bitwise or
+  BAR := 1 + 1 // addition
+  BAR := 1 - 1 // subtraction
+  BAR := 1 & 3 // bitwise and
+  BAR := 1 | 2 // bitwise or
 
   /* integer or string */
-  BAR := OS_LINUX && OS_MAC // logical and (returns 0 or 1)
-  BAR := OS_LINUX || OS_MAC // logical or (returns 0 or 1)
-  BAR := !OS_WINDOWS        // logical not (returns 0 or 1)
+  BAZ := OS_LINUX && OS_MAC // logical and (returns 0 or 1)
+  BAZ := OS_LINUX || OS_MAC // logical or (returns 0 or 1)
+  BAZ := !OS_WINDOWS        // logical not (returns 0 or 1)
 ```
 
 ## Dev
 - Build with `odin run src -out:ice-debug.exe -- release`.
 
 ## Todo list (do we need any of these?)
-- show <..ARGS> if command uses $$ARGS or $$REST_ARGS
-- allow comments on same line as command
+- `FOO += " -arg"`, `FOO .= "-arg"`
+- show <..ARGS> if command uses $$ARGS or $$REST_ARGS (and remove $$FIRST_ARG)
+- allow comments on same line as a command
 - builtin commands for cleaning dirs safely
 - custom flags before `<runnable>` as `foo :: flag`
 - ability to run substeps via `! step <..ARGS>`

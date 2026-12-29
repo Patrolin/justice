@@ -20,6 +20,7 @@ TokenType :: enum {
   DeclareAssignment,
   IfStatement,
   BitAnd,
+  ConcatArgs,
   Plus,
   Minus,
   BitOr,
@@ -73,7 +74,17 @@ parent_node_is_expression :: proc(parent_node: ^lib.ASTNode) -> bool {
   //fmt.printfln("parent_node: %v", parent_node)
   if parent_node == nil {return false}
   #partial switch TokenType(parent_node.type) {
-  case .DeclareConstant, .DeclareAssignment, .BitAnd, .Plus, .Minus, .BitOr, .LogicalAnd, .LogicalOr, .LogicalNot, .LeftBracket:
+  case .DeclareConstant,
+       .DeclareAssignment,
+       .BitAnd,
+       .ConcatArgs,
+       .Plus,
+       .Minus,
+       .BitOr,
+       .LogicalAnd,
+       .LogicalOr,
+       .LogicalNot,
+       .LeftBracket:
     return true
   case:
     return false
@@ -269,6 +280,14 @@ parse_ice :: proc(
     token.slice = parser.str[i:i + 1]
     token.type = int(TokenType.LogicalNot)
     op_type = .Unary
+  case '.':
+    if i + 1 < len(parser.str) && parser.str[i + 1] == ' ' {
+      token.slice = parser.str[i:i + 1]
+      token.type = int(TokenType.ConcatArgs)
+      precedence = 15
+      break
+    }
+    fallthrough
   case:
     if prev_node == nil {
       j := lib.index_newline(parser.str, i)
@@ -696,6 +715,20 @@ eval_expression :: proc(node: ^lib.ASTNode, data: ^InterpreterData, default_to_e
       report_error("%v: Unsupported operator | between %v and %v", get_location_of(node), left, right)
     }
     return l | r
+  case .ConcatArgs:
+    left := eval_expression(node.left, data, default_to_empty_str, "")
+    right := eval_expression(node.right, data, default_to_empty_str, "")
+    l, left_is_string := left.(string)
+    r, right_is_string := right.(string)
+    if !left_is_string || !right_is_string {
+      report_error("%v: Unsupported operator . between %v and %v", get_location_of(node), left, right)
+    }
+    joiner := ""
+    if l != "" && r != "" && !lib.ends_with(l, " ") && !lib.starts_with(r, " ") {
+      joiner = " "
+    }
+    str, _ := strings.concatenate({l, joiner, r})
+    return str
   case .Plus:
     left := eval_expression(node.left, data, default_to_empty_str, "")
     right := eval_expression(node.right, data, default_to_empty_str, "")
