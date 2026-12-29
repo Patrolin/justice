@@ -65,7 +65,7 @@ optional:
   echo "Pass!"
   /* Run command, and stop if the return code is nonzero */
   exit 1
-  echo "Fail!" // never runs
+  echo "Fail!" # never runs
 ```
 
 ## Terminal/OS
