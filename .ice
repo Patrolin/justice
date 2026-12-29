@@ -27,14 +27,14 @@ args:
   /* Run command with positional arguments */
   echo $$ARGS
   echo "odin build $$"FIRST_ARG -o:size $$"REST_ARGS"
-args-named:
+args-named: // ice args-named foo wav
   /* Run command with named positional arguments */
   FileName :: arg
   Extension :: arg
   echo "$$FileName.$$Extension"
   Dest := "$$FileName" + "_$$Extension"
   echo $$Dest
-args-multiline:
+args-multiline: // ice args-multiline
   /* Run long command with lots of arguments */
   CMD :: "echo hello
     world"
