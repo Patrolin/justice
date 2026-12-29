@@ -116,12 +116,12 @@ operators:
   /* string */
   FOO := "Hello, " + "$$WORLD" // concatenate strings
   FOO := "cmd" . "-arg -arg2"  // concatenate args (inserting a space in between if there isn't one already and both strings are not empty)
-  /* integer */
+  /* int */
   BAR := 1 + 1 // addition
   BAR := 1 - 1 // subtraction
   BAR := 1 & 3 // bitwise and
   BAR := 1 | 2 // bitwise or
-  /* integer or string */
+  /* int or string */
   BAZ := OS_LINUX && OS_MAC // logical and (returns 0 or 1)
   BAZ := OS_LINUX || OS_MAC // logical or (returns 0 or 1)
   BAZ := !OS_WINDOWS        // logical not (returns 0 or 1)
