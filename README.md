@@ -81,7 +81,6 @@ print-os:
   if (OS_BSD) OS := "BSD"
   echo $$OS
 ```
-- NOTE: `0` and `""` are considered false.
 
 ## String formatting
 ```
@@ -123,6 +122,7 @@ operators:
   Baz := !OS_WINDOWS        // logical not (returns 0 or 1)
   echo "Baz: $$Baz"
 ```
+- NOTE: `0` and `""` are considered false.
 
 ## Directories
 ```c
