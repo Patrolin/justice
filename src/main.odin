@@ -357,36 +357,8 @@ get_location_of_index :: proc(index: int, column_offset := 0) -> string {
   //fmt.printfln("i: %v, %v", node, index)
   return fmt.tprintf(".ice(%v:%v)", line, column + column_offset)
 }
-get_named_positional_args :: proc(sb: ^strings.Builder, node: ^lib.ASTNode) {
-  walk_ast_lines(node, sb, proc(node: ^lib.ASTNode, sb: ^strings.Builder) {
-    #partial switch TokenType(node.type) {
-    case .DeclareConstant, .DeclareAssign:
-      right := node.right
-      if TokenType(right.type) == .StringArg {
-        name := node.left.slice
-        fmt.sbprintf(sb, " <%v>", name)
-      }
-    }
-  })
-}
 
-// interpreter
-InterpreterData :: struct {
-  args:              [dynamic]string,
-  next_arg_index:    int,
-  variables:         Variables,
-  working_directory: string,
-  terminal:          ShellType,
-}
-Variables :: map[string]Variable
-Variable :: struct {
-  readonly: bool,
-  value:    VariableValue,
-}
-VariableValue :: union {
-  int,
-  string,
-}
+// main
 main :: proc() {
   // read config from `.ice`
   ice_file_bytes, ice_file_err := os.read_entire_file(".ice", allocator = context.allocator)
@@ -555,15 +527,19 @@ main :: proc() {
   }
   // get setup code
   setup := ast.left
-  // print help text
+  // print runnable options
   if ice_args.selected_runnable_name == "" {
     fmt.printfln("ice %v:", VERSION)
     for runnable_name in runnables_list {
-      sb := strings.builder_make()
-      fmt.sbprintf(&sb, "  ice %v", runnable_name)
-      get_named_positional_args(&sb, setup)
       runnable := runnables_map[runnable_name]
-      get_named_positional_args(&sb, runnable)
+      sb := strings.builder_make()
+      arg_data := copy_interpreter(data, &sb)
+      fmt.sbprintf(&sb, "  ice %v", runnable_name)
+      run_interpreter(setup, &arg_data)
+      run_interpreter(runnable, &arg_data)
+      if arg_data.uses_rest_args {
+        fmt.sbprint(&sb, " [..REST_ARGS]")
+      }
       fmt.println(strings.to_string(sb))
     }
     if ice_args.print_env_vars {
@@ -572,16 +548,294 @@ main :: proc() {
       }
     }
     return
+  } else {
+    // run the user setup code
+    data.execute_commands = true
+    run_interpreter(setup, &data)
+    // run the selected runnable
+    selected_runnable, runnable_exists := runnables_map[ice_args.selected_runnable_name]
+    assertf(runnable_exists, "Error: Runnable '%v' does not exist", ice_args.selected_runnable_name)
+    run_interpreter(selected_runnable, &data)
   }
-  // run the user setup code
-  run_interpreter(setup, &data)
-  // run the selected runnable
-  selected_runnable, runnable_exists := runnables_map[ice_args.selected_runnable_name]
-  assertf(runnable_exists, "Error: Runnable '%v' does not exist", ice_args.selected_runnable_name)
-  run_interpreter(selected_runnable, &data)
 }
 
 // interpreter
+InterpreterData :: struct {
+  execute_commands:  bool,
+  uses_rest_args:    bool,
+  sb:                ^strings.Builder,
+  args:              [dynamic]string,
+  next_arg_index:    int,
+  variables:         Variables,
+  working_directory: string,
+  terminal:          ShellType,
+}
+Variables :: map[string]Variable
+Variable :: struct {
+  readonly: bool,
+  value:    VariableValue,
+}
+VariableValue :: union {
+  int,
+  string,
+}
+get_variable_type :: proc(value: VariableValue) -> string {
+  switch v in value {
+  case int:
+    return "int"
+  case string:
+    return "string"
+  }
+  unimplemented()
+}
+copy_interpreter :: proc(data: InterpreterData, sb: ^strings.Builder) -> (new_data: InterpreterData) {
+  new_data = data
+  new_data.execute_commands = false
+  new_data.uses_rest_args = false
+  new_data.sb = sb
+  new_variables := make(map[string]Variable)
+  for k, v in data.variables {
+    new_variables[k] = v
+  }
+  new_data.variables = new_variables
+  return
+}
+walk_ast_lines :: proc(node: ^lib.ASTNode, user_data: ^$T, callback: proc(node: ^lib.ASTNode, user_data: ^T)) {
+  if node == nil {return}
+  if node.type == int(TokenType.Newline) {
+    walk_ast_lines(node.left, user_data, callback)
+    walk_ast_lines(node.right, user_data, callback)
+  } else {
+    callback(node, user_data)
+  }
+}
+run_interpreter :: proc(parent: ^lib.ASTNode, data: ^InterpreterData) {
+  walk_ast_lines(
+    parent,
+    data,
+    proc(node: ^lib.ASTNode, data: ^InterpreterData) {
+      node := node
+      declare_readonly := false
+      #partial switch TokenType(node.type) {
+      case .DeclareConstant:
+        declare_readonly = true
+        fallthrough
+      case .DeclareAssign:
+        name := node.left.slice
+        if name in data.variables {
+          variable := data.variables[name]
+          if variable.readonly {
+            report_error("%v: Cannot redeclare constant '%v'", get_location_of(node), name)
+          }
+        }
+        value := eval_expression(node.right, data, !data.execute_commands, name)
+        switch v in value {
+        case int:
+          data.variables[name] = {declare_readonly, v}
+        case string:
+          data.variables[name] = {declare_readonly, expand_string(node, v, data.variables)}
+        }
+      case .PlusAssign, .MinusAssign, .ConcatArgsAssign:
+        name := node.left.slice
+        if name not_in data.variables {
+          report_error("%v: Undeclared variable '%v'", get_location_of(node), name)
+        }
+        variable := &data.variables[name]
+        if variable.readonly {
+          report_error("%v: Cannot assign to constant '%v'", get_location_of(node), name)
+        }
+        op_node := node
+        #partial switch TokenType(node.type) {
+        case .PlusAssign:
+          op_node.type = int(TokenType.Plus)
+        case .MinusAssign:
+          op_node.type = int(TokenType.MinusAssign)
+        case .ConcatArgsAssign:
+          op_node.type = int(TokenType.ConcatArgs)
+        }
+        value := eval_expression(op_node, data, false, "")
+        variable.value = value
+      case .IfStatement:
+        condition := eval_expression_as_bool(node.left, data, true, "")
+        then_statement := node.right
+        if condition {
+          run_interpreter(then_statement, data)
+        }
+      case .Command, .OptionalCommand:
+        if !data.execute_commands {return}
+        is_optional := TokenType(node.type) == .OptionalCommand
+        command := is_optional ? node.slice[2:] : node.slice
+        command = expand_string(node, command, data.variables)
+        // run the command
+        if lib.starts_with(command, "rm ") || lib.starts_with(command, "del ") {
+          report_error("%v: Suspicious command: '%v', aborting.", get_location_of(node), command)
+        }
+        if command == "cd" || lib.starts_with(command, "cd ") {
+          if len(command) < 3 {
+            report_error("%v: cd requires a path", get_location_of(node))
+          }
+          diff := command[3:]
+          new_dir := get_safe_dir(node, diff, data)
+          fmt.printfln("cd %v", new_dir)
+          data.working_directory = new_dir
+          return
+        }
+        multiline_command_sb := strings.builder_make()
+        escape_shell_characters_for_multiline_command(&multiline_command_sb, command, data.terminal)
+        multiline_command := strings.to_string(multiline_command_sb)
+        fmt.println(multiline_command)
+        return_code := execute_command(node, multiline_command, is_optional, data)
+        if !is_optional && return_code != 0 {
+          report_error("%v: Got return code %v, aborting.", get_location_of(node), return_code)
+        }
+      case:
+        report_error("Bug: Unsupported node.type: %v: %v", get_location_of(node), TokenType(node.type))
+      }
+    },
+  )
+}
+eval_expression :: proc(node: ^lib.ASTNode, data: ^InterpreterData, default_to_empty_str: bool, variable_name: string) -> VariableValue {
+  #partial switch TokenType(node.type) {
+  case .Int:
+    return int(node.user_data)
+  case .String:
+    string_ptr := (^string)(node.user_data)
+    return expand_string(node, string_ptr^, data.variables)
+  case .BitAnd:
+    left := eval_expression(node.left, data, default_to_empty_str, "")
+    right := eval_expression(node.right, data, default_to_empty_str, "")
+    l, left_is_int := left.(int)
+    r, right_is_int := right.(int)
+    if !left_is_int || !right_is_int {
+      report_error("%v: Unsupported operator & between %v and %v", get_location_of(node), left, right)
+    }
+    return l & r
+  case .BitOr:
+    left := eval_expression(node.left, data, default_to_empty_str, "")
+    right := eval_expression(node.right, data, default_to_empty_str, "")
+    l, left_is_int := left.(int)
+    r, right_is_int := right.(int)
+    if !left_is_int || !right_is_int {
+      report_error("%v: Unsupported operator | between %v and %v", get_location_of(node), left, right)
+    }
+    return l | r
+  case .ConcatArgs:
+    left := eval_expression(node.left, data, default_to_empty_str, "")
+    right := eval_expression(node.right, data, default_to_empty_str, "")
+    l, left_is_string := left.(string)
+    r, right_is_string := right.(string)
+    if !left_is_string || !right_is_string {
+      report_error("%v: Unsupported operator . between %v and %v", get_location_of(node), left, right)
+    }
+    joiner := ""
+    if l != "" && r != "" && !lib.ends_with(l, " ") && !lib.starts_with(r, " ") {
+      joiner = " "
+    }
+    str, _ := strings.concatenate({l, joiner, r})
+    return str
+  case .Plus:
+    left := eval_expression(node.left, data, default_to_empty_str, "")
+    right := eval_expression(node.right, data, default_to_empty_str, "")
+    switch l in left {
+    case int:
+      r, r_is_int := right.(int)
+      if r_is_int {
+        return l + r
+      }
+    case string:
+      r, r_is_string := right.(string)
+      if r_is_string {
+        str, _ := strings.concatenate({l, r})
+        return str
+      }
+    }
+    report_error(
+      "%v: Unsupported operator + between %v(%v) and %v(%v)",
+      get_location_of(node),
+      get_variable_type(left),
+      left,
+      get_variable_type(right),
+      right,
+    )
+  case .Minus:
+    left := eval_expression(node.left, data, default_to_empty_str, "")
+    right := eval_expression(node.right, data, default_to_empty_str, "")
+    l, left_is_int := left.(int)
+    r, right_is_int := right.(int)
+    if !left_is_int || !right_is_int {
+      report_error("%v: Unsupported operator - between %v and %v", get_location_of(node), left, right)
+    }
+    return l - r
+  case .LogicalAnd:
+    left := eval_expression_as_bool(node.left, data, default_to_empty_str, "")
+    right := eval_expression_as_bool(node.right, data, default_to_empty_str, "")
+    return int(left && right)
+  case .LogicalOr:
+    left := eval_expression_as_bool(node.left, data, default_to_empty_str, "")
+    right := eval_expression_as_bool(node.right, data, default_to_empty_str, "")
+    return int(left || right)
+  case .LogicalNot:
+    left := eval_expression_as_bool(node.left, data, default_to_empty_str, variable_name)
+    return int(!left)
+  case .StringArg:
+    arg_index := data.next_arg_index
+    data.next_arg_index += 1
+    if arg_index < len(data.args) {
+      arg := data.args[arg_index]
+      return arg
+    } else {
+      if !data.execute_commands {
+        if variable_name != "" {
+          fmt.sbprintf(data.sb, " <%v>", variable_name)
+        } else {
+          fmt.sbprintf(data.sb, " <%v>", arg_index)
+        }
+      }
+      if default_to_empty_str {
+        return ""
+      } else if variable_name == "" {
+        report_error("%v: Missing argument", get_location_of(node))
+      } else {
+        report_error("%v: Missing argument: <%v>", get_location_of(node), variable_name)
+      }
+    }
+  case .Name:
+    name := node.slice
+    value, variable_exists := data.variables[name]
+    if variable_exists {
+      return value.value
+    } else if default_to_empty_str {
+      return ""
+    } else {
+      report_error("%v: Undeclared variable '%v'", get_location_of(node), name)
+    }
+  }
+  report_error("Bug: Unhandled expression type: %v: %v", get_location_of(node), TokenType(node.type))
+  return 0
+}
+eval_expression_as_bool :: proc(node: ^lib.ASTNode, data: ^InterpreterData, default_to_empty_str: bool, variable_name: string) -> bool {
+  value := eval_expression(node, data, default_to_empty_str, variable_name)
+  switch v in value {
+  case int:
+    return v != 0
+  case string:
+    return v != ""
+  }
+  return false
+}
+get_safe_dir :: proc(node: ^lib.ASTNode, diff: string, data: ^InterpreterData) -> string {
+  unsafe_dir: string
+  if lib.starts_with(diff, "/") {
+    starting_dir := data.variables["$PWD"].value.(string)
+    unsafe_dir = diff == "/" ? starting_dir : strings.concatenate({starting_dir, diff})
+  } else {
+    unsafe_dir = strings.concatenate({data.working_directory, "/", diff})
+  }
+  if lib.contains(unsafe_dir, "..") {
+    report_error("%v: cd path must not contain \"..\": %v", get_location_of(node), unsafe_dir)
+  }
+  return unsafe_dir
+}
 expand_string :: proc(node: ^lib.ASTNode, str: string, variables: Variables) -> string {
   sb := strings.builder_make_none()
   i := 0
@@ -709,238 +963,4 @@ expand_string :: proc(node: ^lib.ASTNode, str: string, variables: Variables) -> 
     }
   }
   return strings.to_string(sb)
-}
-get_variable_type :: proc(value: VariableValue) -> string {
-  switch v in value {
-  case int:
-    return "int"
-  case string:
-    return "string"
-  }
-  unimplemented()
-}
-eval_expression :: proc(node: ^lib.ASTNode, data: ^InterpreterData, default_to_empty_str: bool, variable_name: string) -> VariableValue {
-  #partial switch TokenType(node.type) {
-  case .Int:
-    return int(node.user_data)
-  case .String:
-    string_ptr := (^string)(node.user_data)
-    return expand_string(node, string_ptr^, data.variables)
-  case .BitAnd:
-    left := eval_expression(node.left, data, default_to_empty_str, "")
-    right := eval_expression(node.right, data, default_to_empty_str, "")
-    l, left_is_int := left.(int)
-    r, right_is_int := right.(int)
-    if !left_is_int || !right_is_int {
-      report_error("%v: Unsupported operator & between %v and %v", get_location_of(node), left, right)
-    }
-    return l & r
-  case .BitOr:
-    left := eval_expression(node.left, data, default_to_empty_str, "")
-    right := eval_expression(node.right, data, default_to_empty_str, "")
-    l, left_is_int := left.(int)
-    r, right_is_int := right.(int)
-    if !left_is_int || !right_is_int {
-      report_error("%v: Unsupported operator | between %v and %v", get_location_of(node), left, right)
-    }
-    return l | r
-  case .ConcatArgs:
-    left := eval_expression(node.left, data, default_to_empty_str, "")
-    right := eval_expression(node.right, data, default_to_empty_str, "")
-    l, left_is_string := left.(string)
-    r, right_is_string := right.(string)
-    if !left_is_string || !right_is_string {
-      report_error("%v: Unsupported operator . between %v and %v", get_location_of(node), left, right)
-    }
-    joiner := ""
-    if l != "" && r != "" && !lib.ends_with(l, " ") && !lib.starts_with(r, " ") {
-      joiner = " "
-    }
-    str, _ := strings.concatenate({l, joiner, r})
-    return str
-  case .Plus:
-    left := eval_expression(node.left, data, default_to_empty_str, "")
-    right := eval_expression(node.right, data, default_to_empty_str, "")
-    switch l in left {
-    case int:
-      r, r_is_int := right.(int)
-      if r_is_int {
-        return l + r
-      }
-    case string:
-      r, r_is_string := right.(string)
-      if r_is_string {
-        str, _ := strings.concatenate({l, r})
-        return str
-      }
-    }
-    report_error(
-      "%v: Unsupported operator + between %v(%v) and %v(%v)",
-      get_location_of(node),
-      get_variable_type(left),
-      left,
-      get_variable_type(right),
-      right,
-    )
-  case .Minus:
-    left := eval_expression(node.left, data, default_to_empty_str, "")
-    right := eval_expression(node.right, data, default_to_empty_str, "")
-    l, left_is_int := left.(int)
-    r, right_is_int := right.(int)
-    if !left_is_int || !right_is_int {
-      report_error("%v: Unsupported operator - between %v and %v", get_location_of(node), left, right)
-    }
-    return l - r
-  case .LogicalAnd:
-    left := eval_expression_as_bool(node.left, data, default_to_empty_str, "")
-    right := eval_expression_as_bool(node.right, data, default_to_empty_str, "")
-    return int(left && right)
-  case .LogicalOr:
-    left := eval_expression_as_bool(node.left, data, default_to_empty_str, "")
-    right := eval_expression_as_bool(node.right, data, default_to_empty_str, "")
-    return int(left || right)
-  case .LogicalNot:
-    left := eval_expression_as_bool(node.left, data, default_to_empty_str, variable_name)
-    return int(!left)
-  case .StringArg:
-    if data.next_arg_index < len(data.args) {
-      arg := data.args[data.next_arg_index]
-      data.next_arg_index += 1
-      return arg
-    } else {
-      if variable_name == "" {
-        report_error("%v: Missing argument", get_location_of(node))
-      } else {
-        report_error("%v: Missing argument: <%v>", get_location_of(node), variable_name)
-      }
-    }
-  case .Name:
-    name := node.slice
-    value, variable_exists := data.variables[name]
-    if variable_exists {
-      return value.value
-    } else if default_to_empty_str {
-      return ""
-    } else {
-      report_error("%v: Undeclared variable '%v'", get_location_of(node), name)
-    }
-  }
-  report_error("Bug: Unhandled expression type: %v: %v", get_location_of(node), TokenType(node.type))
-  return 0
-}
-eval_expression_as_bool :: proc(node: ^lib.ASTNode, data: ^InterpreterData, default_to_empty_str: bool, variable_name: string) -> bool {
-  value := eval_expression(node, data, default_to_empty_str, variable_name)
-  switch v in value {
-  case int:
-    return v != 0
-  case string:
-    return v != ""
-  }
-  return false
-}
-get_safe_dir :: proc(node: ^lib.ASTNode, diff: string, data: ^InterpreterData) -> string {
-  unsafe_dir: string
-  if lib.starts_with(diff, "/") {
-    starting_dir := data.variables["$PWD"].value.(string)
-    unsafe_dir = diff == "/" ? starting_dir : strings.concatenate({starting_dir, diff})
-  } else {
-    unsafe_dir = strings.concatenate({data.working_directory, "/", diff})
-  }
-  if lib.contains(unsafe_dir, "..") {
-    report_error("%v: cd path must not contain \"..\": %v", get_location_of(node), unsafe_dir)
-  }
-  return unsafe_dir
-}
-run_interpreter :: proc(parent: ^lib.ASTNode, data: ^InterpreterData) {
-  walk_ast_lines(
-    parent,
-    data,
-    proc(node: ^lib.ASTNode, data: ^InterpreterData) {
-      node := node
-      declare_readonly := false
-      #partial switch TokenType(node.type) {
-      case .DeclareConstant:
-        declare_readonly = true
-        fallthrough
-      case .DeclareAssign:
-        name := node.left.slice
-        if name in data.variables {
-          variable := data.variables[name]
-          if variable.readonly {
-            report_error("%v: Cannot redeclare constant '%v'", get_location_of(node), name)
-          }
-        }
-        value := eval_expression(node.right, data, false, name)
-        switch v in value {
-        case int:
-          data.variables[name] = {declare_readonly, v}
-        case string:
-          data.variables[name] = {declare_readonly, expand_string(node, v, data.variables)}
-        }
-      case .PlusAssign, .MinusAssign, .ConcatArgsAssign:
-        name := node.left.slice
-        if name not_in data.variables {
-          report_error("%v: Undeclared variable '%v'", get_location_of(node), name)
-        }
-        variable := &data.variables[name]
-        if variable.readonly {
-          report_error("%v: Cannot assign to constant '%v'", get_location_of(node), name)
-        }
-        op_node := node
-        #partial switch TokenType(node.type) {
-        case .PlusAssign:
-          op_node.type = int(TokenType.Plus)
-        case .MinusAssign:
-          op_node.type = int(TokenType.MinusAssign)
-        case .ConcatArgsAssign:
-          op_node.type = int(TokenType.ConcatArgs)
-        }
-        value := eval_expression(op_node, data, false, "")
-        variable.value = value
-      case .IfStatement:
-        condition := eval_expression_as_bool(node.left, data, true, "")
-        then_statement := node.right
-        if condition {
-          run_interpreter(then_statement, data)
-        }
-      case .Command, .OptionalCommand:
-        is_optional := TokenType(node.type) == .OptionalCommand
-        command := is_optional ? node.slice[2:] : node.slice
-        command = expand_string(node, command, data.variables)
-        // run the command
-        if lib.starts_with(command, "rm ") || lib.starts_with(command, "del ") {
-          report_error("%v: Suspicious command: '%v', aborting.", get_location_of(node), command)
-        }
-        if command == "cd" || lib.starts_with(command, "cd ") {
-          if len(command) < 3 {
-            report_error("%v: cd requires a path", get_location_of(node))
-          }
-          diff := command[3:]
-          new_dir := get_safe_dir(node, diff, data)
-          fmt.printfln("cd %v", new_dir)
-          data.working_directory = new_dir
-          return
-        }
-        multiline_command_sb := strings.builder_make()
-        escape_shell_characters_for_multiline_command(&multiline_command_sb, command, data.terminal)
-        multiline_command := strings.to_string(multiline_command_sb)
-        fmt.println(multiline_command)
-        return_code := execute_command(node, multiline_command, is_optional, data)
-        if !is_optional && return_code != 0 {
-          report_error("%v: Got return code %v, aborting.", get_location_of(node), return_code)
-        }
-      case:
-        report_error("Bug: Unsupported node.type: %v: %v", get_location_of(node), TokenType(node.type))
-      }
-    },
-  )
-}
-walk_ast_lines :: proc(node: ^lib.ASTNode, user_data: ^$T, callback: proc(node: ^lib.ASTNode, user_data: ^T)) {
-  if node == nil {return}
-  if node.type == int(TokenType.Newline) {
-    walk_ast_lines(node.left, user_data, callback)
-    walk_ast_lines(node.right, user_data, callback)
-  } else {
-    callback(node, user_data)
-  }
 }
