@@ -530,14 +530,18 @@ main :: proc() {
   // print runnable options
   if ice_args.selected_runnable_name == "" {
     fmt.printfln("ice %v:", VERSION)
+    root_directory := data.working_directory
     for runnable_name in runnables_list {
       runnable := runnables_map[runnable_name]
       sb := strings.builder_make()
-      arg_data := copy_interpreter(data, &sb)
+      arg_data := copy_interpreter(data, root_directory, &sb)
       fmt.sbprintf(&sb, "  ice %v", runnable_name)
       run_interpreter(setup, &arg_data)
+      // TODO: propagate rest argness through variables
+      arg_data.uses_rest_args = false
+      arg_data.uses_args = false
       run_interpreter(runnable, &arg_data)
-      if arg_data.uses_rest_args {
+      if arg_data.uses_rest_args || arg_data.uses_args {
         fmt.sbprint(&sb, " [..REST_ARGS]")
       }
       fmt.println(strings.to_string(sb))
@@ -563,6 +567,7 @@ main :: proc() {
 InterpreterData :: struct {
   execute_commands:  bool,
   uses_rest_args:    bool,
+  uses_args:         bool,
   sb:                ^strings.Builder,
   args:              [dynamic]string,
   next_arg_index:    int,
@@ -588,10 +593,10 @@ get_variable_type :: proc(value: VariableValue) -> string {
   }
   unimplemented()
 }
-copy_interpreter :: proc(data: InterpreterData, sb: ^strings.Builder) -> (new_data: InterpreterData) {
-  new_data = data
-  new_data.execute_commands = false
-  new_data.uses_rest_args = false
+copy_interpreter :: proc(data: InterpreterData, working_directory: string, sb: ^strings.Builder) -> (new_data: InterpreterData) {
+  new_data.args = data.args
+  new_data.terminal = data.terminal
+  new_data.working_directory = working_directory
   new_data.sb = sb
   new_variables := make(map[string]Variable)
   for k, v in data.variables {
@@ -633,7 +638,7 @@ run_interpreter :: proc(parent: ^lib.ASTNode, data: ^InterpreterData) {
         case int:
           data.variables[name] = {declare_readonly, v}
         case string:
-          data.variables[name] = {declare_readonly, expand_string(node, v, data.variables)}
+          data.variables[name] = {declare_readonly, expand_string(node, v, data)}
         }
       case .PlusAssign, .MinusAssign, .ConcatArgsAssign:
         name := node.left.slice
@@ -665,7 +670,7 @@ run_interpreter :: proc(parent: ^lib.ASTNode, data: ^InterpreterData) {
         if !data.execute_commands {return}
         is_optional := TokenType(node.type) == .OptionalCommand
         command := is_optional ? node.slice[2:] : node.slice
-        command = expand_string(node, command, data.variables)
+        command = expand_string(node, command, data)
         // run the command
         if lib.starts_with(command, "rm ") || lib.starts_with(command, "del ") {
           report_error("%v: Suspicious command: '%v', aborting.", get_location_of(node), command)
@@ -700,7 +705,7 @@ eval_expression :: proc(node: ^lib.ASTNode, data: ^InterpreterData, default_to_e
     return int(node.user_data)
   case .String:
     string_ptr := (^string)(node.user_data)
-    return expand_string(node, string_ptr^, data.variables)
+    return expand_string(node, string_ptr^, data)
   case .BitAnd:
     left := eval_expression(node.left, data, default_to_empty_str, "")
     right := eval_expression(node.right, data, default_to_empty_str, "")
@@ -836,7 +841,7 @@ get_safe_dir :: proc(node: ^lib.ASTNode, diff: string, data: ^InterpreterData) -
   }
   return unsafe_dir
 }
-expand_string :: proc(node: ^lib.ASTNode, str: string, variables: Variables) -> string {
+expand_string :: proc(node: ^lib.ASTNode, str: string, data: ^InterpreterData) -> string {
   sb := strings.builder_make_none()
   i := 0
   for {
@@ -851,7 +856,7 @@ expand_string :: proc(node: ^lib.ASTNode, str: string, variables: Variables) -> 
       sb: ^strings.Builder,
       str: string,
       j, name_offset: int,
-      variables: Variables,
+      data: ^InterpreterData,
       by_value: bool,
       loc := #caller_location,
     ) -> int {
@@ -859,16 +864,20 @@ expand_string :: proc(node: ^lib.ASTNode, str: string, variables: Variables) -> 
       variable_name := fmt.tprintf("$%v", str[j + name_offset:k])
       // by value
       if by_value {
-        variable, variable_exists := variables[variable_name]
-        if !variable_exists {
-          report_error("%v: Undeclared variable '%v'", get_location_of(node, j), variable_name, loc = loc)
+        variable, variable_exists := data.variables[variable_name]
+        if data.execute_commands {
+          if !variable_exists {
+            report_error("%v: Undeclared variable '%v'", get_location_of(node, j), variable_name, loc = loc)
+          }
+        } else {
+          variable.value = ""
         }
         fmt.sbprint(sb, variable.value)
         return k
       }
       // by name
-      _, variable_exists := variables[variable_name]
-      if !variable_exists {
+      _, variable_exists := data.variables[variable_name]
+      if data.execute_commands && !variable_exists {
         when IS_DEBUG_VERSION {fmt.printfln("str[j:]: '%v'", str[j + name_offset:])}
         report_error("%v: Undeclared variable '%v'", get_location_of(node, j), variable_name, loc = loc)
       }
@@ -884,15 +893,24 @@ expand_string :: proc(node: ^lib.ASTNode, str: string, variables: Variables) -> 
       sb: ^strings.Builder,
       str: string,
       j, name_offset: int,
-      variables: Variables,
+      data: ^InterpreterData,
       loc := #caller_location,
     ) -> int {
       k := lib.index_after_ascii(str, j + name_offset, VARIABLE_CONTINUE_CHARS)
       variable_name := str[j + name_offset:k]
-      variable, variable_exists := variables[variable_name]
-      if !variable_exists {
-        when IS_DEBUG_VERSION {fmt.printfln("str[j:]: '%v'", str[j:])}
-        report_error("%v: Undeclared variable '%v'", get_location_of(node, j), variable_name, loc = loc)
+      variable, variable_exists := data.variables[variable_name]
+      if data.execute_commands {
+        if !variable_exists {
+          when IS_DEBUG_VERSION {fmt.printfln("str[j:]: '%v'", str[j:])}
+          report_error("%v: Undeclared variable '%v'", get_location_of(node, j), variable_name, loc = loc)
+        }
+      } else {
+        if variable_name == "REST_ARGS" {
+          data.uses_rest_args = true
+        } else if variable_name == "ARGS" {
+          data.uses_args = true
+        }
+        variable.value = ""
       }
       fmt.sbprint(sb, variable.value)
       return k
@@ -902,19 +920,19 @@ expand_string :: proc(node: ^lib.ASTNode, str: string, variables: Variables) -> 
       case '"':
         // env variable name
         fmt.sbprint(&sb, str[i:j])
-        i = get_env_variable(node, &sb, str, j, 2, variables, false)
+        i = get_env_variable(node, &sb, str, j, 2, data, false)
       case '\'':
         // ' escaped env variable
         fmt.sbprint(&sb, str[i:j])
         value_sb: strings.Builder
-        i = get_env_variable(node, &value_sb, str, j, 2, variables, true)
+        i = get_env_variable(node, &value_sb, str, j, 2, data, true)
         value := strings.to_string(value_sb)
         escape_shell_characters_for_single_quoted_string(&sb, value)
       case '0' ..= '9', 'A' ..= 'Z', '_', 'a' ..= 'z':
         // NOTE: must match `VARIABLE_CONTINUE_CHARS`
         // env variable
         fmt.sbprint(&sb, str[i:j])
-        i = get_env_variable(node, &sb, str, j, 1, variables, true)
+        i = get_env_variable(node, &sb, str, j, 1, data, true)
       case:
         // non variable character
         fmt.sbprint(&sb, str[i:j + 1])
@@ -926,18 +944,18 @@ expand_string :: proc(node: ^lib.ASTNode, str: string, variables: Variables) -> 
       case '"':
         // " escaped variable
         value_sb: strings.Builder
-        i = get_variable(node, &value_sb, str, j, 3, variables)
+        i = get_variable(node, &value_sb, str, j, 3, data)
         value := strings.to_string(value_sb)
         escape_shell_characters_for_double_quoted_string(&sb, value)
       case '\'':
         // ' escaped variable
         value_sb: strings.Builder
-        i = get_variable(node, &value_sb, str, j, 3, variables)
+        i = get_variable(node, &value_sb, str, j, 3, data)
         value := strings.to_string(value_sb)
         escape_shell_characters_for_single_quoted_string(&sb, value)
       case:
         // variable
-        i = get_variable(node, &sb, str, j, 2, variables)
+        i = get_variable(node, &sb, str, j, 2, data)
       }
     } else if j + 2 < len(str) && str[j + 2] == '$' {
       fmt.sbprint(&sb, str[i:j])
