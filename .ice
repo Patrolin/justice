@@ -28,7 +28,8 @@ args:
   // ice args src "-define:FILE_PATH=songs/name with spaces.wav"
   /* Run command with positional arguments */
   echo $$ARGS
-  echo "odin build $$"FIRST_ARG -o:size $$"REST_ARGS"
+  Src :: arg
+  echo "odin build $$"Src -o:size $$"REST_ARGS"
 args-named: // ice args-named foo wav
   /* Run command with named positional arguments */
   FileName :: arg

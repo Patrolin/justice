@@ -427,33 +427,39 @@ main :: proc() {
   }
   // parse command args
   data := InterpreterData{}
-  first_arg := ""
-  rest_args: strings.Builder
   args: strings.Builder
-  if arg_i < len(os_args) {
-    // TODO: remove `FIRST_ARG`, and just have `SrcFile :: arg`, `REST_ARGS` visible in `ice`
-    // `FIRST_ARG`
-    first_arg = os_args[arg_i]
-    // `REST_ARGS`
-    if arg_i + 1 < len(os_args) {
-      fmt.sbprintf(&rest_args, "%v", os_args[arg_i + 1])
-      for arg in os_args[arg_i + 2:] {
-        fmt.sbprintf(&rest_args, " %v", arg)
-      }
+  rest_args: strings.Builder
+  runnable_arg_count := 0
+  {
+    runnable, runnable_ok := runnables_map[ice_args.selected_runnable_name]
+    if runnable_ok {
+      walk_ast_leaves(runnable, &runnable_arg_count, proc(node: ^lib.ASTNode, runnable_arg_count: ^int) {
+        if TokenType(node.type) == .StringArg {
+          runnable_arg_count^ += 1
+        }
+      })
     }
-    // `ARGS`
-    fmt.sbprintf(&args, "%v", first_arg)
+  }
+  // `ARGS`
+  if arg_i < len(os_args) {
+    fmt.sbprint(&args, os_args[arg_i])
     for arg in os_args[arg_i + 1:] {
       fmt.sbprintf(&args, " %v", arg)
+    }
+  }
+  // `REST_ARGS`
+  if arg_i + runnable_arg_count < len(os_args) {
+    fmt.sbprint(&rest_args, os_args[arg_i + runnable_arg_count])
+    for arg in os_args[arg_i + runnable_arg_count + 1:] {
+      fmt.sbprintf(&rest_args, " %v", arg)
     }
   }
   // `foo :: arg`
   for arg in os_args[arg_i:] {
     append(&data.args, arg)
   }
-  data.variables["FIRST_ARG"] = Variable{first_arg, {.Readonly}}
-  data.variables["REST_ARGS"] = Variable{strings.to_string(rest_args), {.Readonly, .UsesREST_ARGS}}
   data.variables["ARGS"] = Variable{strings.to_string(args), {.Readonly, .UsesREST_ARGS}}
+  data.variables["REST_ARGS"] = Variable{strings.to_string(rest_args), {.Readonly, .UsesREST_ARGS}}
   // add OS constants
   data.variables["OS_WINDOWS"] = Variable{ODIN_OS == .Windows ? 1 : 0, {.Readonly}}
   data.variables["OS_LINUX"] = Variable{ODIN_OS == .Linux ? 1 : 0, {.Readonly}}
@@ -605,6 +611,14 @@ copy_interpreter :: proc(data: InterpreterData, working_directory: string, sb: ^
   }
   new_data.variables = new_variables
   return
+}
+walk_ast_leaves :: proc(node: ^lib.ASTNode, user_data: ^$T, callback: proc(node: ^lib.ASTNode, user_data: ^T)) {
+  if node == nil {return}
+  if node.left == nil && node.right == nil {
+    callback(node, user_data)
+  }
+  walk_ast_leaves(node.left, user_data, callback)
+  walk_ast_leaves(node.right, user_data, callback)
 }
 walk_ast_lines :: proc(node: ^lib.ASTNode, user_data: ^$T, callback: proc(node: ^lib.ASTNode, user_data: ^T)) {
   if node == nil {return}

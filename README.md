@@ -44,7 +44,8 @@ vars:                    // declare runnable
 args:
   /* Run command with positional arguments */
   echo $$ARGS
-  odin build $$FIRST_ARG -o:size $$REST_ARGS
+  Src :: arg
+  odin build $$Src -o:size $$REST_ARGS
 args-named: // ice args-named foo wav
   /* Run command with named arguments */
   FileName :: arg
@@ -143,7 +144,6 @@ pwd:
 - Build with `odin run src -out:ice-debug.exe -- release`.
 
 ## Todo list (do we need any of these?)
-- show `[..ARGS]` if command uses `$$ARGS` or `$$REST_ARGS` (and remove `$$FIRST_ARG`)
 - builtin commands for cleaning dirs safely
 - allow `#` comments outside of commands
 - custom flags before `<runnable>` as `foo :: flag`
