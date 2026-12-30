@@ -635,22 +635,21 @@ run_interpreter :: proc(parent: ^lib.ASTNode, data: ^InterpreterData) {
     data,
     proc(node: ^lib.ASTNode, data: ^InterpreterData) {
       node := node
-      declare_readonly := false
+      variable_flags: VariableFlags
       #partial switch TokenType(node.type) {
       case .DeclareConstant:
-        declare_readonly = true
+        variable_flags = {.Readonly}
         fallthrough
       case .DeclareAssign:
         name := node.left.slice
         if name in data.variables {
           variable := data.variables[name]
-          if .Readonly in variable.flags {
+          if data.execute_commands && .Readonly in variable.flags {
             report_error("%v: Cannot redeclare constant '%v'", get_location_of(node), name)
           }
         }
         value, value_flags := eval_expression(node.right, data, !data.execute_commands, name)
-        variable_flags := value_flags &~ {.Readonly}
-        if declare_readonly {variable_flags |= {.Readonly}}
+        variable_flags |= value_flags &~ {.Readonly}
         switch v in value {
         case int:
           data.variables[name] = Variable{v, variable_flags}
@@ -664,7 +663,7 @@ run_interpreter :: proc(parent: ^lib.ASTNode, data: ^InterpreterData) {
           report_error("%v: Undeclared variable '%v'", get_location_of(node), name)
         }
         variable := &data.variables[name]
-        if .Readonly in variable.flags {
+        if data.execute_commands && .Readonly in variable.flags {
           report_error("%v: Cannot assign to constant '%v'", get_location_of(node), name)
         }
         op_node := node
@@ -732,16 +731,18 @@ eval_expression :: proc(
   VariableValue,
   VariableFlags,
 ) {
-  report_unsupported_operator :: proc(node: ^lib.ASTNode, operator: string, left, right: VariableValue) {
-    report_error(
-      "%v: Unsupported operator %v between %v(%v) and %v(%v)",
-      get_location_of(node),
-      operator,
-      get_variable_type(left),
-      left,
-      get_variable_type(right),
-      right,
-    )
+  report_unsupported_operator :: proc(node: ^lib.ASTNode, data: ^InterpreterData, operator: string, left, right: VariableValue) {
+    if (data.execute_commands) {
+      report_error(
+        "%v: Unsupported operator %v between %v(%v) and %v(%v)",
+        get_location_of(node),
+        operator,
+        get_variable_type(left),
+        left,
+        get_variable_type(right),
+        right,
+      )
+    }
   }
   get_lr_ints :: proc(node: ^lib.ASTNode, data: ^InterpreterData, default_to_empty_str: bool, operator: string) -> (int, int) {
     left, _ := eval_expression(node.left, data, default_to_empty_str, "")
@@ -749,7 +750,7 @@ eval_expression :: proc(
     l, left_is_int := left.(int)
     r, right_is_int := right.(int)
     if !left_is_int || !right_is_int {
-      report_unsupported_operator(node, operator, left, right)
+      report_unsupported_operator(node, data, operator, left, right)
     }
     return l, r
   }
@@ -772,7 +773,7 @@ eval_expression :: proc(
     l, left_is_string := left.(string)
     r, right_is_string := right.(string)
     if !left_is_string || !right_is_string {
-      report_unsupported_operator(node, ".", left, right)
+      report_unsupported_operator(node, data, ".", left, right)
     }
     joiner := ""
     if l != "" && r != "" && !lib.ends_with(l, " ") && !lib.starts_with(r, " ") {
@@ -796,7 +797,10 @@ eval_expression :: proc(
         return str, left_flags | right_flags
       }
     }
-    report_unsupported_operator(node, "+", left, right)
+    if default_to_empty_str {
+      return "", left_flags | right_flags
+    }
+    report_unsupported_operator(node, data, "+", left, right)
   case .Minus:
     left, right := get_lr_ints(node, data, default_to_empty_str, "-")
     return left - right, {}

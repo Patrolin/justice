@@ -153,6 +153,6 @@ pwd:
   /* Run in project root again */
   cd /
   echo $$PWD
-cba:
+pwd-invalid:
   cd Bar
   echo $(pwd).Path
