@@ -23,6 +23,11 @@ vars-powershell:
   echo $foo
   $foo:bar :: "2"
   echo $foo:bar
+vars-env: // ice -env:example env
+  echo $version
+  echo $foo
+  echo "$bar"
+  echo "$baz"
 args:
   // ice args src -define:FILE_PATH="songs/name with spaces.wav"
   // ice args src "-define:FILE_PATH=songs/name with spaces.wav"
@@ -42,11 +47,6 @@ args-multiline:
   CMD :: "echo hello
     world"
   $$CMD
-env: // ice -env:example env
-  echo $version
-  echo $foo
-  echo "$bar"
-  echo "$baz"
 optional:
   /* Run command, and continue even if it fails */
   ? ./fail.ps1
