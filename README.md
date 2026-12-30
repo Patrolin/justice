@@ -112,8 +112,8 @@ operators:
   Foo := "cmd" . "-arg -arg2"  // concatenate args (insert space between if there isn't one and both strings are not empty)
   echo "Foo: $$Foo"
   /* int */
-  Bar := 1 + 1 // addition
-  Bar := 1 - 1 // subtraction
+  Bar := 1 + 1 // add
+  Bar := 1 - 1 // subtract
   Bar := 1 & 3 // bitwise and
   Bar := 1 | 2 // bitwise or
   echo "Bar: $$Bar"
