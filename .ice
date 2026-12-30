@@ -7,7 +7,7 @@ values := "foo bar" // set string variable
 $var := "0.3"       // set environment variable
 
 run:
-  odin run src -out:ice-debug.exe -define:VERSION=debug $$ODIN_FLAGS -- $$ARGS
+  odin run src -out:ice-debug.exe $$ODIN_FLAGS -- $$ARGS
 release:
   BUILD :: "odin build src -define:VERSION=$version -vet $$ODIN_FLAGS"
   $$BUILD -out:ice.exe
