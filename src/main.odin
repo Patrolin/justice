@@ -23,10 +23,10 @@ TokenType :: enum {
   ConcatArgsAssign,
   IfStatement,
   BitAnd,
+  BitOr,
   ConcatArgs,
   Plus,
   Minus,
-  BitOr,
   LogicalAnd,
   LogicalOr,
   // values
@@ -77,7 +77,20 @@ parent_node_is_expression :: proc(parent_node: ^lib.ASTNode) -> bool {
   //fmt.printfln("parent_node: %v", parent_node)
   if parent_node == nil {return false}
   #partial switch TokenType(parent_node.type) {
-  case .DeclareConstant, .DeclareAssign, .BitAnd, .ConcatArgs, .Plus, .Minus, .BitOr, .LogicalAnd, .LogicalOr, .LogicalNot, .LeftBracket:
+  case .DeclareConstant,
+       .DeclareAssign,
+       .PlusAssign,
+       .MinusAssign,
+       .ConcatArgsAssign,
+       .BitAnd,
+       .BitOr,
+       .ConcatArgs,
+       .Plus,
+       .Minus,
+       .LogicalAnd,
+       .LogicalOr,
+       .LogicalNot,
+       .LeftBracket:
     return true
   case:
     return false
