@@ -93,16 +93,17 @@ parseString_keepEscapes :: proc(src: string, i: int) -> (string, int) {
   j := i + 1
   for j < len(src) {
     char := src[j]
-    if char == '\'' {
-      if j + 1 < len(src) && src[j + 1] == '\'' {
-        append_elem(&sb.buf, '\'')
-        j += 2
-        continue
-      }
-      break
+    if char != '\'' {
+      append_elem(&sb.buf, char)
+      j += 1
+      continue
     }
-    append_elem(&sb.buf, char)
-    j += 1
+    if j + 1 < len(src) && src[j + 1] == '\'' {
+      append_elem(&sb.buf, '\'')
+      j += 2
+      continue
+    }
+    break
   }
   return strings.to_string(sb), min(j + 1, len(src))
 }
@@ -111,8 +112,8 @@ parseString_evalEscapes :: proc(src: string, i: int) -> (string, int) {
   sb: strings.Builder
   start_char := src[i]
   assert(start_char == '"')
-  j := i + 1
-  i = i + 1
+  i += 1
+  j := i
   for j < len(src) {
     char := src[j]
     if char == '\\' {
@@ -133,16 +134,18 @@ parseString_evalEscapes :: proc(src: string, i: int) -> (string, int) {
         case:
           append_elem(&sb.buf, next_char)
         }
-        i = j + 2
-        j = j + 2
-        continue
+        j += 2
       } else {
         fmt.sbprint(&sb, "\\\\")
+        j += 1
       }
-    } else if char == start_char {
-      break
+      i = j
+      continue
+    } else if char != start_char {
+      j += 1
+      continue
     }
-    j += 1
+    break
   }
   fmt.sbprint(&sb, src[i:j])
   return strings.to_string(sb), min(j + 1, len(src))

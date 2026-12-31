@@ -73,12 +73,12 @@ print-generic:
   echo $$Foo
 parsing:
   /* strings */
-  Foo := "evaluate\nescapes
+  Foo := "evaluate\"\nescapes
     Л"
-  echo "$$Foo"
-  Foo := 'preserve\nescapes
+  echo "$$"Foo"
+  Foo := 'preserve''\nescapes
     Л'
-  echo "$$Foo"
+  echo "$$"Foo"
   /* integers */
   $Foo := 0
   echo "$Foo"
