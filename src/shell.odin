@@ -1,12 +1,10 @@
 package main
-import "base:runtime"
 import "core:fmt"
 import "core:os"
-import "core:strings"
 import "lib"
 
 // get command line args
-get_command_line_args :: proc(allocator := context.temp_allocator) -> []string {
+shell_getCommandLineArgs :: proc(allocator := context.temp_allocator) -> []string {
   when ODIN_OS == .Windows {
     return win_get_command_line_args(allocator)
   } else {
@@ -20,14 +18,13 @@ ShellType :: enum {
   Powershell2,
   Sh,
 }
-@(private = "file")
-_can_create_shell :: proc(command: []string) -> bool {
-  _, process_create_err := os.process_start({command = command})
-  return process_create_err == nil
-}
-get_shell_type :: proc() -> ShellType {
+shell_getType :: proc() -> ShellType {
+  shell_commandSucceeds :: proc(command: ..string) -> bool {
+    _, process_create_err := os.process_start({command = command})
+    return process_create_err == nil
+  }
   when ODIN_OS == .Windows {
-    if _can_create_shell([]string{"pwsh", "-v"}) {
+    if shell_commandSucceeds("pwsh", "-v") {
       return .Powershell2
     }
     return .Powershell1
@@ -37,30 +34,8 @@ get_shell_type :: proc() -> ShellType {
 }
 
 // execute command
-@(private = "file")
-_build_environment_block :: proc(environment: []string, allocator: runtime.Allocator) -> string {
-  builder := strings.builder_make(allocator)
-  loop: #reverse for kv, cur_idx in environment {
-    eq_idx := strings.index_byte(kv, '=')
-    assert(eq_idx >= 0, "Malformed environment string. Expected '=' to separate keys and values")
-    key := kv[:eq_idx]
-    for old_kv in environment[cur_idx + 1:] {
-      old_key := old_kv[:strings.index_byte(old_kv, '=')]
-      if key == old_key {
-        continue loop
-      }
-    }
-    strings.write_string(&builder, kv)
-    strings.write_byte(&builder, 0)
-  }
-  // Note(flysand): In addition to the NUL-terminator for each string, the
-  // environment block itself is NUL-terminated.
-  strings.write_byte(&builder, 0)
-  return strings.to_string(builder)
-}
-
 @(require_results)
-execute_command :: proc(node: ^lib.ASTNode, command: string, is_optional: bool, data: ^InterpreterData) -> int {
+shell_execute :: proc(node: ^lib.ASTNode, command: string, is_optional: bool, data: ^InterpreterData) -> (exit_code: int) {
   env: [dynamic]string
   for key, variable in data.variables {
     if key[0] == '$' {

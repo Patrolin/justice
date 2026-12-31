@@ -144,9 +144,9 @@ parse_ice :: proc(
     string_value: string
     j: int
     if first_char == '"' {
-      string_value, j = parse_string_evaluate_escapes(parser.str, i)
+      string_value, j = parseString_evalEscapes(parser.str, i)
     } else {
-      string_value, j = parse_string_keep_escaped(parser.str, i)
+      string_value, j = parseString_keepEscapes(parser.str, i)
     }
     token.slice = parser.str[i:j]
     token.type = int(TokenType.String)
@@ -407,7 +407,7 @@ main :: proc() {
   } {
     env_file_name = ".env",
   }
-  os_args := get_command_line_args()
+  os_args := shell_getCommandLineArgs()
   for arg_i < len(os_args) {
     next_arg := os_args[arg_i]
     if strings.starts_with(next_arg, "-") {
@@ -446,7 +446,7 @@ main :: proc() {
   {
     runnable, runnable_ok := runnables_map[ice_args.selected_runnable_name]
     if runnable_ok {
-      walk_ast_leaves(runnable, &runnable_arg_count, proc(node: ^lib.ASTNode, runnable_arg_count: ^int) {
+      ast_walk_leaves(runnable, &runnable_arg_count, proc(node: ^lib.ASTNode, runnable_arg_count: ^int) {
         if TokenType(node.type) == .StringArg {
           runnable_arg_count^ += 1
         }
@@ -480,7 +480,7 @@ main :: proc() {
   OS_IS_BSD :: ODIN_OS == .FreeBSD || ODIN_OS == .OpenBSD || ODIN_OS == .NetBSD
   data.variables["OS_BSD"] = Variable{OS_IS_BSD ? 1 : 0, {.Readonly}}
   // add terminal constants
-  data.terminal = get_shell_type()
+  data.terminal = shell_getType()
   data.variables["TERM_POWERSHELL1"] = Variable{int(data.terminal == .Powershell1), {.Readonly}}
   data.variables["TERM_POWERSHELL2"] = Variable{int(data.terminal == .Powershell2), {.Readonly}}
   data.variables["TERM_SH"] = Variable{int(data.terminal == .Sh), {.Readonly}}
@@ -523,9 +523,9 @@ main :: proc() {
       right: string
       k: int
       if j < len(env_file) && env_file[j] == '"' {
-        right, k = parse_string_evaluate_escapes(env_file, j)
+        right, k = parseString_evalEscapes(env_file, j)
       } else if j < len(env_file) && env_file[j] == '\'' {
-        right, k = parse_string_keep_escaped(env_file, j)
+        right, k = parseString_keepEscapes(env_file, j)
       } else {
         k = lib.index_ascii(env_file, j, "#\r\n")
         right = strings.trim(env_file[j:k], " ")
@@ -550,12 +550,12 @@ main :: proc() {
     for runnable_name in runnables_list {
       runnable := runnables_map[runnable_name]
       sb := strings.builder_make()
-      arg_data := copy_interpreter(data, root_directory, &sb)
+      arg_data := copyInterpreter(data, root_directory, &sb)
       fmt.sbprintf(&sb, "  ice %v", runnable_name)
       start_len := len(sb.buf)
-      run_interpreter(setup, &arg_data)
+      runInterpreter(setup, &arg_data)
       arg_data.collect_variable_flags = true
-      run_interpreter(runnable, &arg_data)
+      runInterpreter(runnable, &arg_data)
       has_positional_args := len(sb.buf) != start_len
       if .UsesREST_ARGS in arg_data.used_variable_flags {
         fmt.sbprint(&sb, has_positional_args ? " [..REST_ARGS]" : " [..ARGS]")
@@ -571,11 +571,11 @@ main :: proc() {
   } else {
     // run the user setup code
     data.execute_commands = true
-    run_interpreter(setup, &data)
+    runInterpreter(setup, &data)
     // run the selected runnable
     selected_runnable, runnable_exists := runnables_map[ice_args.selected_runnable_name]
     assertf(runnable_exists, "Error: Runnable '%v' does not exist", ice_args.selected_runnable_name)
-    run_interpreter(selected_runnable, &data)
+    runInterpreter(selected_runnable, &data)
   }
 }
 
@@ -604,7 +604,7 @@ VariableValue :: union {
   int,
   string,
 }
-get_variable_type :: proc(value: VariableValue) -> string {
+get_VariableType :: proc(value: VariableValue) -> string {
   switch v in value {
   case int:
     return "int"
@@ -613,7 +613,7 @@ get_variable_type :: proc(value: VariableValue) -> string {
   }
   unimplemented()
 }
-copy_interpreter :: proc(data: InterpreterData, working_directory: string, sb: ^strings.Builder) -> (new_data: InterpreterData) {
+copyInterpreter :: proc(data: InterpreterData, working_directory: string, sb: ^strings.Builder) -> (new_data: InterpreterData) {
   new_data.args = data.args
   new_data.terminal = data.terminal
   new_data.working_directory = working_directory
@@ -625,25 +625,25 @@ copy_interpreter :: proc(data: InterpreterData, working_directory: string, sb: ^
   new_data.variables = new_variables
   return
 }
-walk_ast_leaves :: proc(node: ^lib.ASTNode, user_data: ^$T, callback: proc(node: ^lib.ASTNode, user_data: ^T)) {
+ast_walk_leaves :: proc(node: ^lib.ASTNode, user_data: ^$T, callback: proc(node: ^lib.ASTNode, user_data: ^T)) {
   if node == nil {return}
   if node.left == nil && node.right == nil {
     callback(node, user_data)
   }
-  walk_ast_leaves(node.left, user_data, callback)
-  walk_ast_leaves(node.right, user_data, callback)
+  ast_walk_leaves(node.left, user_data, callback)
+  ast_walk_leaves(node.right, user_data, callback)
 }
-walk_ast_lines :: proc(node: ^lib.ASTNode, user_data: ^$T, callback: proc(node: ^lib.ASTNode, user_data: ^T)) {
+ast_walk_lines :: proc(node: ^lib.ASTNode, user_data: ^$T, callback: proc(node: ^lib.ASTNode, user_data: ^T)) {
   if node == nil {return}
   if node.type == int(TokenType.Newline) {
-    walk_ast_lines(node.left, user_data, callback)
-    walk_ast_lines(node.right, user_data, callback)
+    ast_walk_lines(node.left, user_data, callback)
+    ast_walk_lines(node.right, user_data, callback)
   } else {
     callback(node, user_data)
   }
 }
-run_interpreter :: proc(parent: ^lib.ASTNode, data: ^InterpreterData) {
-  walk_ast_lines(
+runInterpreter :: proc(parent: ^lib.ASTNode, data: ^InterpreterData) {
+  ast_walk_lines(
     parent,
     data,
     proc(node: ^lib.ASTNode, data: ^InterpreterData) {
@@ -661,13 +661,13 @@ run_interpreter :: proc(parent: ^lib.ASTNode, data: ^InterpreterData) {
             report_error("%v: Cannot redeclare constant '%v'", get_location_of(node), name)
           }
         }
-        value, value_flags := eval_expression(node.right, data, !data.execute_commands, name)
+        value, value_flags := evalExpression(node.right, data, !data.execute_commands, name)
         variable_flags |= value_flags &~ {.Readonly}
         switch v in value {
         case int:
           data.variables[name] = Variable{v, variable_flags}
         case string:
-          expanded, expand_flags := expand_string(node, v, data)
+          expanded, expand_flags := expandString(node, v, data)
           data.variables[name] = Variable{expanded, variable_flags | (expand_flags &~ {.Readonly})}
         }
       case .PlusAssign, .MinusAssign, .ConcatArgsAssign:
@@ -688,21 +688,21 @@ run_interpreter :: proc(parent: ^lib.ASTNode, data: ^InterpreterData) {
         case .ConcatArgsAssign:
           op_node.type = int(TokenType.ConcatArgs)
         }
-        value, value_flags := eval_expression(op_node, data, false, "")
+        value, value_flags := evalExpression(op_node, data, false, "")
         variable.value = value
         variable.flags = value_flags &~ {.Readonly}
       case .IfStatement:
-        condition, _ := eval_expression_as_bool(node.left, data, true, "")
+        condition, _ := evalExpression_asBool(node.left, data, true, "")
         then_statement := node.right
         if condition {
-          run_interpreter(then_statement, data)
+          runInterpreter(then_statement, data)
         }
       case .Command, .OptionalCommand:
         // expand command
         is_optional := TokenType(node.type) == .OptionalCommand
         command := is_optional ? node.slice[2:] : node.slice
         command_flags: VariableFlags
-        command, command_flags = expand_string(node, command, data)
+        command, command_flags = expandString(node, command, data)
         if data.collect_variable_flags {
           data.used_variable_flags |= command_flags
         }
@@ -716,16 +716,16 @@ run_interpreter :: proc(parent: ^lib.ASTNode, data: ^InterpreterData) {
             report_error("%v: cd requires a path", get_location_of(node))
           }
           diff := command[3:]
-          new_dir := get_safe_dir(node, diff, data)
+          new_dir := get_safeDir(node, diff, data)
           fmt.printfln("cd %v", new_dir)
           data.working_directory = new_dir
           return
         }
         multiline_command_sb := strings.builder_make()
-        escape_shell_characters_for_multiline_command(&multiline_command_sb, command, data.terminal)
+        shell_escapeForMultilineCommand(&multiline_command_sb, command, data.terminal)
         multiline_command := strings.to_string(multiline_command_sb)
         fmt.println(multiline_command)
-        return_code := execute_command(node, multiline_command, is_optional, data)
+        return_code := shell_execute(node, multiline_command, is_optional, data)
         if !is_optional && return_code != 0 {
           report_error("%v: Got return code %v, aborting.", get_location_of(node), return_code)
         }
@@ -735,7 +735,7 @@ run_interpreter :: proc(parent: ^lib.ASTNode, data: ^InterpreterData) {
     },
   )
 }
-eval_expression :: proc(
+evalExpression :: proc(
   node: ^lib.ASTNode,
   data: ^InterpreterData,
   default_to_empty_str: bool,
@@ -750,16 +750,16 @@ eval_expression :: proc(
         "%v: Unsupported operator %v between %v(%v) and %v(%v)",
         get_location_of(node),
         operator,
-        get_variable_type(left),
+        get_VariableType(left),
         left,
-        get_variable_type(right),
+        get_VariableType(right),
         right,
       )
     }
   }
-  get_lr_ints :: proc(node: ^lib.ASTNode, data: ^InterpreterData, default_to_empty_str: bool, operator: string) -> (int, int) {
-    left, _ := eval_expression(node.left, data, default_to_empty_str, "")
-    right, _ := eval_expression(node.right, data, default_to_empty_str, "")
+  getLR_ints :: proc(node: ^lib.ASTNode, data: ^InterpreterData, default_to_empty_str: bool, operator: string) -> (int, int) {
+    left, _ := evalExpression(node.left, data, default_to_empty_str, "")
+    right, _ := evalExpression(node.right, data, default_to_empty_str, "")
     l, left_is_int := left.(int)
     r, right_is_int := right.(int)
     if !left_is_int || !right_is_int {
@@ -773,16 +773,16 @@ eval_expression :: proc(
     return int(node.user_data), {}
   case .String:
     string_ptr := (^string)(node.user_data)
-    return expand_string(node, string_ptr^, data)
+    return expandString(node, string_ptr^, data)
   case .BitAnd:
-    left, right := get_lr_ints(node, data, default_to_empty_str, "&")
+    left, right := getLR_ints(node, data, default_to_empty_str, "&")
     return left & right, {}
   case .BitOr:
-    left, right := get_lr_ints(node, data, default_to_empty_str, "|")
+    left, right := getLR_ints(node, data, default_to_empty_str, "|")
     return left | right, {}
   case .ConcatArgs:
-    left, left_flags := eval_expression(node.left, data, default_to_empty_str, "")
-    right, right_flags := eval_expression(node.right, data, default_to_empty_str, "")
+    left, left_flags := evalExpression(node.left, data, default_to_empty_str, "")
+    right, right_flags := evalExpression(node.right, data, default_to_empty_str, "")
     l, left_is_string := left.(string)
     r, right_is_string := right.(string)
     if !left_is_string || !right_is_string {
@@ -795,8 +795,8 @@ eval_expression :: proc(
     str, _ := strings.concatenate({l, joiner, r})
     return str, left_flags | right_flags
   case .Plus:
-    left, left_flags := eval_expression(node.left, data, default_to_empty_str, "")
-    right, right_flags := eval_expression(node.right, data, default_to_empty_str, "")
+    left, left_flags := evalExpression(node.left, data, default_to_empty_str, "")
+    right, right_flags := evalExpression(node.right, data, default_to_empty_str, "")
     switch l in left {
     case int:
       r, r_is_int := right.(int)
@@ -815,18 +815,18 @@ eval_expression :: proc(
     }
     report_unsupported_operator(node, data, "+", left, right)
   case .Minus:
-    left, right := get_lr_ints(node, data, default_to_empty_str, "-")
+    left, right := getLR_ints(node, data, default_to_empty_str, "-")
     return left - right, {}
   case .LogicalAnd:
-    left, left_flags := eval_expression_as_bool(node.left, data, default_to_empty_str, "")
-    right, right_flags := eval_expression_as_bool(node.right, data, default_to_empty_str, "")
+    left, left_flags := evalExpression_asBool(node.left, data, default_to_empty_str, "")
+    right, right_flags := evalExpression_asBool(node.right, data, default_to_empty_str, "")
     return int(left && right), left_flags | right_flags
   case .LogicalOr:
-    left, left_flags := eval_expression_as_bool(node.left, data, default_to_empty_str, "")
-    right, right_flags := eval_expression_as_bool(node.right, data, default_to_empty_str, "")
+    left, left_flags := evalExpression_asBool(node.left, data, default_to_empty_str, "")
+    right, right_flags := evalExpression_asBool(node.right, data, default_to_empty_str, "")
     return int(left || right), left_flags | right_flags
   case .LogicalNot:
-    left, left_flags := eval_expression_as_bool(node.left, data, default_to_empty_str, variable_name)
+    left, left_flags := evalExpression_asBool(node.left, data, default_to_empty_str, variable_name)
     return int(!left), left_flags
   case .StringArg:
     arg_index := data.next_arg_index
@@ -864,7 +864,7 @@ eval_expression :: proc(
   report_error("Bug: Unhandled expression type: %v: %v", get_location_of(node), TokenType(node.type))
   return 0, {}
 }
-eval_expression_as_bool :: proc(
+evalExpression_asBool :: proc(
   node: ^lib.ASTNode,
   data: ^InterpreterData,
   default_to_empty_str: bool,
@@ -873,7 +873,7 @@ eval_expression_as_bool :: proc(
   bool,
   VariableFlags,
 ) {
-  value, value_flags := eval_expression(node, data, default_to_empty_str, variable_name)
+  value, value_flags := evalExpression(node, data, default_to_empty_str, variable_name)
   switch v in value {
   case int:
     return v != 0, value_flags
@@ -882,7 +882,7 @@ eval_expression_as_bool :: proc(
   }
   return false, value_flags
 }
-get_safe_dir :: proc(node: ^lib.ASTNode, diff: string, data: ^InterpreterData) -> string {
+get_safeDir :: proc(node: ^lib.ASTNode, diff: string, data: ^InterpreterData) -> string {
   unsafe_dir: string
   if lib.starts_with(diff, "/") {
     starting_dir := data.variables["$PWD"].value.(string)
@@ -895,7 +895,7 @@ get_safe_dir :: proc(node: ^lib.ASTNode, diff: string, data: ^InterpreterData) -
   }
   return unsafe_dir
 }
-expand_string :: proc(node: ^lib.ASTNode, str: string, data: ^InterpreterData) -> (string, VariableFlags) {
+expandString :: proc(node: ^lib.ASTNode, str: string, data: ^InterpreterData) -> (string, VariableFlags) {
   sb := strings.builder_make_none()
   i := 0
   string_flags: VariableFlags
@@ -989,7 +989,7 @@ expand_string :: proc(node: ^lib.ASTNode, str: string, data: ^InterpreterData) -
         value_sb: strings.Builder
         i, variable_flags = get_env_variable(node, &value_sb, str, j, 2, data, true)
         value := strings.to_string(value_sb)
-        escape_shell_characters_for_single_quoted_string(&sb, value)
+        shell_escapeForSingleQuoteString(&sb, value)
       case '0' ..= '9', 'A' ..= 'Z', '_', 'a' ..= 'z':
         // NOTE: must match `VARIABLE_CONTINUE_CHARS`
         // env variable
@@ -1008,13 +1008,13 @@ expand_string :: proc(node: ^lib.ASTNode, str: string, data: ^InterpreterData) -
         value_sb: strings.Builder
         i, variable_flags = get_variable(node, &value_sb, str, j, 3, data)
         value := strings.to_string(value_sb)
-        escape_shell_characters_for_double_quoted_string(&sb, value)
+        shell_escapeForDoubleQuoteString(&sb, value)
       case '\'':
         // ' escaped variable
         value_sb: strings.Builder
         i, variable_flags = get_variable(node, &value_sb, str, j, 3, data)
         value := strings.to_string(value_sb)
-        escape_shell_characters_for_single_quoted_string(&sb, value)
+        shell_escapeForSingleQuoteString(&sb, value)
       case:
         // variable
         i, variable_flags = get_variable(node, &sb, str, j, 2, data)

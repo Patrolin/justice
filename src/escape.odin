@@ -3,7 +3,7 @@ import "core:fmt"
 import "core:strings"
 
 // parse strings
-parse_string_keep_escaped :: proc(src: string, i: int) -> (string, int) {
+parseString_keepEscapes :: proc(src: string, i: int) -> (string, int) {
   i := i
   sb: strings.Builder
   start_char := src[i]
@@ -25,7 +25,7 @@ parse_string_keep_escaped :: proc(src: string, i: int) -> (string, int) {
   }
   return strings.to_string(sb), min(j + 1, len(src))
 }
-parse_string_evaluate_escapes :: proc(src: string, i: int) -> (string, int) {
+parseString_evalEscapes :: proc(src: string, i: int) -> (string, int) {
   i := i
   sb: strings.Builder
   start_char := src[i]
@@ -68,7 +68,7 @@ parse_string_evaluate_escapes :: proc(src: string, i: int) -> (string, int) {
 }
 
 // escape strings
-get_os_newline :: proc() -> string {
+shell_getNewline :: proc() -> string {
   when ODIN_OS == .Windows {
     return "\r\n"
   } else when ODIN_OS == .Darwin {
@@ -77,38 +77,38 @@ get_os_newline :: proc() -> string {
     return "\n"
   }
 }
-get_shell_escape_char :: #force_inline proc() -> rune {
+shell_getEscapeChar :: #force_inline proc() -> rune {
   when ODIN_OS == .Windows {
     return '`'
   } else {
     return '\\'
   }
 }
-get_single_quote_escape :: proc() -> string {
+shell_getSingleQuoteEscape :: proc() -> string {
   when ODIN_OS == .Windows {
     return "'"
   } else {
     return "'\\'" // who designed this...
   }
 }
-escape_shell_characters_for_double_quoted_string :: proc(sb: ^strings.Builder, value: string) {
-  escape_char := get_shell_escape_char()
+shell_escapeForDoubleQuoteString :: proc(sb: ^strings.Builder, value: string) {
+  escape_char := shell_getEscapeChar()
   for char_u32 in value {
     // NOTE: "`cmd`" means "$(cmd)" on Linux, so we always escape `
     if char_u32 == '"' || char_u32 == '`' || char_u32 == escape_char {fmt.sbprint(sb, escape_char)}
     fmt.sbprint(sb, char_u32)
   }
 }
-escape_shell_characters_for_single_quoted_string :: proc(sb: ^strings.Builder, value: string) {
-  escape := get_single_quote_escape()
+shell_escapeForSingleQuoteString :: proc(sb: ^strings.Builder, value: string) {
+  escape := shell_getSingleQuoteEscape()
   for char_u32 in value {
     if char_u32 == '\'' {fmt.sbprint(sb, escape)}
     fmt.sbprint(sb, char_u32)
   }
 }
-escape_shell_characters_for_multiline_command :: proc(sb: ^strings.Builder, command: string, terminal: ShellType) {
-  escape_char := get_shell_escape_char()
-  newline := get_os_newline()
+shell_escapeForMultilineCommand :: proc(sb: ^strings.Builder, command: string, terminal: ShellType) {
+  escape_char := shell_getEscapeChar()
+  newline := shell_getNewline()
   quote_char := byte(0)
   for i := 0; i < len(command); i += 1 {
     c := command[i]

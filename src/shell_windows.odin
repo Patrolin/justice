@@ -66,7 +66,7 @@ win_get_command_line_args :: proc(allocator := context.temp_allocator) -> []stri
           if len(arg) != 0 && lib.index_ascii_char(arg, 0, ' ') != len(arg) {
             sb := strings.builder_make(allocator)
             fmt.sbprint(&sb, '"')
-            escape_shell_characters_for_double_quoted_string(&sb, arg)
+            shell_escapeForDoubleQuoteString(&sb, arg)
             fmt.sbprint(&sb, '"')
             append(&args, strings.to_string(sb))
           } else {
