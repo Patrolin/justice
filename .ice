@@ -49,10 +49,10 @@ args-multiline:
   $$CMD
 optional:
   /* Run command, and continue even if it fails */
-  ? ./fail.ps1
+  ? test/fail.ps1
   echo "Pass!"
   /* Run command, and stop if the return code is nonzero */
-  ./fail.ps1
+  test/fail.ps1
   echo "Fail!" // never runs
 print-terminal:
   if (TERM_POWERSHELL1) echo "Powershell v1"
@@ -156,5 +156,7 @@ pwd:
 pwd-invalid:
   cd Bar
   echo $(pwd).Path
-cba:
-  rm fail.ps1
+clean:
+  ? mkdir tmp
+  echo "" > tmp/out.txt
+  cleandir tmp

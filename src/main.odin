@@ -340,13 +340,14 @@ assertf :: #force_inline proc(condition: bool, format: string, args: ..any, loc 
   }
 }
 @(cold)
-report_error :: proc(format: string, args: ..any, loc := #caller_location) {
+report_error :: proc(format: string, args: ..any, loc := #caller_location) -> ! {
   when IS_DEBUG_VERSION {
     fmt.assertf(false, format, ..args, loc = loc)
   } else {
     fmt.printfln(format, ..args)
     os.exit(1)
   }
+  intrinsics.trap()
 }
 /* NOTE: Slow search of line number + column number! */
 ice_file: string
@@ -698,7 +699,7 @@ runInterpreter :: proc(parent: ^lib.ASTNode, data: ^InterpreterData) {
           runInterpreter(then_statement, data)
         }
       case .Command, .OptionalCommand:
-        // expand command
+        // expand the command
         is_optional := TokenType(node.type) == .OptionalCommand
         command := is_optional ? node.slice[2:] : node.slice
         command_flags: VariableFlags
@@ -707,7 +708,7 @@ runInterpreter :: proc(parent: ^lib.ASTNode, data: ^InterpreterData) {
           data.used_variable_flags |= command_flags
         }
         if !data.execute_commands {return}
-        // run the command
+        // abort on rm aliases
         command_starts_with :: proc(command, prefix: string) -> bool {
           if command == prefix {return true}
           if lib.starts_with(command, prefix) && len(command) > len(prefix) && command[len(prefix)] == ' ' {return true}
@@ -727,16 +728,66 @@ runInterpreter :: proc(parent: ^lib.ASTNode, data: ^InterpreterData) {
             report_error("%v: Suspicious command: '%v', aborting.", get_location_of(node), command)
           }
         }
-        if command_starts_with(command, "cd") {
-          if len(command) < 3 {
+        // `cd` pseudocommand
+        CD_COMMAND :: "cd"
+        if command_starts_with(command, CD_COMMAND) {
+          if len(command) < len(CD_COMMAND) + 1 {
             report_error("%v: cd requires a path", get_location_of(node))
           }
-          diff := command[3:]
-          new_dir := get_safeDir(node, diff, data)
+          diff := getCommandArg(command, CD_COMMAND)
+          new_dir := getSafeDir(node, CD_COMMAND, diff, data)
           fmt.printfln("cd %v", new_dir)
           data.working_directory = new_dir
           return
         }
+        // `cleandir` pseudocommand
+        CLEANDIR_COMMAND :: "cleandir"
+        if command_starts_with(command, CLEANDIR_COMMAND) {
+          if len(command) < len(CLEANDIR_COMMAND) + 1 {
+            report_error("%v: cleandir requires a path", get_location_of(node))
+          }
+          diff := getCommandArg(command, CLEANDIR_COMMAND)
+          start_dir := getSafeDir(node, CLEANDIR_COMMAND, diff, data)
+          fmt.printfln("cleandir %v", start_dir)
+          // find files and directories
+          files_to_delete := make([dynamic]string)
+          dirs_to_delete := make([dynamic]string)
+          if !os.is_dir(start_dir) {
+            report_error("%v: %v is not a directory", get_location_of(node), start_dir)
+          }
+          walker := os.walker_create(start_dir)
+          for info in os.walker_walk(&walker) {
+            #partial switch info.type {
+            case .Directory:
+              append(&dirs_to_delete, info.fullpath)
+            case .Regular, .Symlink:
+              append(&files_to_delete, info.fullpath)
+            case:
+              report_error("%v: Suspicious file type: %v, %v", get_location_of(node), info.type, info.fullpath)
+            }
+          }
+          os.walker_destroy(&walker)
+          // try to open and close all files
+          #reverse for file_path in files_to_delete {
+            file, file_err := os.open(file_path, {.Read, .Write})
+            if file_err != nil {
+              report_error("%v: Failed to open file %v", get_location_of(node), file_path)
+            }
+            file_err = os.close(file)
+            if file_err != nil {
+              report_error("%v: Failed to close file %v", get_location_of(node), file_path)
+            }
+          }
+          // delete the files and directories
+          #reverse for file_path in files_to_delete {
+            os.remove(file_path)
+          }
+          #reverse for dir_path in dirs_to_delete {
+            os.remove(dir_path)
+          }
+          return
+        }
+        // regular command
         multiline_command_sb := strings.builder_make()
         shell_escapeForMultilineCommand(&multiline_command_sb, command, data.terminal)
         multiline_command := strings.to_string(multiline_command_sb)
@@ -878,7 +929,6 @@ evalExpression :: proc(
     }
   }
   report_error("Bug: Unhandled expression type: %v: %v", get_location_of(node), TokenType(node.type))
-  return 0, {}
 }
 evalExpression_asBool :: proc(
   node: ^lib.ASTNode,
@@ -898,7 +948,13 @@ evalExpression_asBool :: proc(
   }
   return false, value_flags
 }
-get_safeDir :: proc(node: ^lib.ASTNode, diff: string, data: ^InterpreterData) -> string {
+getCommandArg :: proc(command, prefix: string) -> string {
+  i := len(prefix) + 1
+  j := lib.index_ascii(command, i, " #")
+  return command[i:j]
+}
+/* Get path relative to working directory and abort if path is unsafe */
+getSafeDir :: proc(node: ^lib.ASTNode, command: string, diff: string, data: ^InterpreterData) -> string {
   unsafe_dir: string
   if lib.starts_with(diff, "/") {
     starting_dir := data.variables["$PWD"].value.(string)
@@ -907,7 +963,7 @@ get_safeDir :: proc(node: ^lib.ASTNode, diff: string, data: ^InterpreterData) ->
     unsafe_dir = strings.concatenate({data.working_directory, "/", diff})
   }
   if lib.contains(unsafe_dir, "..") {
-    report_error("%v: cd path must not contain \"..\": %v", get_location_of(node), unsafe_dir)
+    report_error("%v: %v path must not contain \"..\": %v", get_location_of(node), command, unsafe_dir)
   }
   return unsafe_dir
 }

@@ -55,7 +55,7 @@ shell_execute :: proc(node: ^lib.ASTNode, command: string, is_optional: bool, da
   process, process_create_err := os.process_start({
     command     = full_command,
     stdout      = os.stdout,
-    stderr      = os.stderr,
+    stderr      = is_optional ? nil : os.stderr,
     env         = env[:],
     working_dir = data.working_directory,
   })
