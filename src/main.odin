@@ -759,17 +759,14 @@ runInterpreter :: proc(parent: ^lib.ASTNode, data: ^InterpreterData) {
           for info in os.walker_walk(&walker) {
             #partial switch info.type {
             case .Directory:
-              append(&dirs_to_delete, info.fullpath)
+              append(&dirs_to_delete, strings.clone(info.fullpath))
             case .Regular, .Symlink:
-              append(&files_to_delete, info.fullpath)
+              append(&files_to_delete, strings.clone(info.fullpath))
             case:
               report_error("%v: Suspicious file type: %v, %v", get_location_of(node), info.type, info.fullpath)
             }
           }
           os.walker_destroy(&walker)
-          // TODO: os.walker is broken on WSL...
-          //fmt.printfln("files_to_delete: %v", files_to_delete)
-          //fmt.printfln("dirs_to_delete: %v", dirs_to_delete)
           // try to open and close all files
           #reverse for file_path in files_to_delete {
             file, file_err := os.open(file_path, {.Read, .Write})
