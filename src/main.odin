@@ -767,6 +767,9 @@ runInterpreter :: proc(parent: ^lib.ASTNode, data: ^InterpreterData) {
             }
           }
           os.walker_destroy(&walker)
+          // TODO: os.walker is broken on WSL...
+          //fmt.printfln("files_to_delete: %v", files_to_delete)
+          //fmt.printfln("dirs_to_delete: %v", dirs_to_delete)
           // try to open and close all files
           #reverse for file_path in files_to_delete {
             file, file_err := os.open(file_path, {.Read, .Write})
