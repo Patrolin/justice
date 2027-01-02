@@ -36,6 +36,7 @@ TokenType :: enum {
   Name,
   Command,
   OptionalCommand,
+  OptionalSupressedCommand,
   // brackets
   LeftBracket,
   RightBracket,
@@ -319,7 +320,10 @@ parse_ice :: proc(
     if prev_node == nil {
       j := lib.index_newline(parser.str, i)
       token.slice = parser.str[i:j]
-      if lib.starts_with(token.slice, "? ") {
+      if lib.starts_with(token.slice, "?? ") {
+        token.type = int(TokenType.OptionalSupressedCommand)
+        op_type = lib.OpType.Value
+      } else if lib.starts_with(token.slice, "? ") {
         token.type = int(TokenType.OptionalCommand)
         op_type = lib.OpType.Value
       } else {
@@ -698,10 +702,22 @@ runInterpreter :: proc(parent: ^lib.ASTNode, data: ^InterpreterData) {
         if condition {
           runInterpreter(then_statement, data)
         }
-      case .Command, .OptionalCommand:
+      case .Command, .OptionalCommand, .OptionalSupressedCommand:
         // expand the command
-        is_optional := TokenType(node.type) == .OptionalCommand
-        command := is_optional ? node.slice[2:] : node.slice
+        command: string
+        is_optional: bool
+        supress_stderr: bool
+        #partial switch TokenType(node.type) {
+        case .Command:
+          command = node.slice
+        case .OptionalCommand:
+          command = node.slice[2:]
+          is_optional = true
+        case .OptionalSupressedCommand:
+          command = node.slice[3:]
+          is_optional = true
+          supress_stderr = true
+        }
         command_flags: VariableFlags
         command, command_flags = expandString(node, command, data)
         if data.collect_variable_flags {
@@ -792,7 +808,7 @@ runInterpreter :: proc(parent: ^lib.ASTNode, data: ^InterpreterData) {
         shell_escapeForMultilineCommand(&multiline_command_sb, command, data.terminal)
         multiline_command := strings.to_string(multiline_command_sb)
         fmt.println(multiline_command)
-        return_code := shell_execute(node, multiline_command, is_optional, data)
+        return_code := shell_execute(node, multiline_command, is_optional, supress_stderr, data)
         if !is_optional && return_code != 0 {
           report_error("%v: Got return code %v, aborting.", get_location_of(node), return_code)
         }

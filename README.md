@@ -63,6 +63,7 @@ args-multiline:
 ```
 optional:
   ? exit 1     # Run command, and continue even if it fails */
+  ?? exit 1    # Run command, supress stderr, and continue even if it fails */
   echo "Pass!"
   exit 1       # Run command, and stop if the return code is nonzero
   echo "Fail!" # never runs
@@ -139,7 +140,7 @@ pwd:
   cd /
   echo $$PWD
 clean:
-  ? mkdir tmp
+  ?? mkdir tmp
   echo "" > tmp/out.txt
   /* Safely delete files and directories under a subdirectory */
   cleandir tmp

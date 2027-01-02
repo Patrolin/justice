@@ -36,7 +36,15 @@ shell_getType :: proc() -> ShellType {
 
 // execute command
 @(require_results)
-shell_execute :: proc(node: ^lib.ASTNode, command: string, is_optional: bool, data: ^InterpreterData) -> (exit_code: int) {
+shell_execute :: proc(
+  node: ^lib.ASTNode,
+  command: string,
+  is_optional: bool,
+  supress_stderr: bool,
+  data: ^InterpreterData,
+) -> (
+  exit_code: int,
+) {
   env: [dynamic]string
   for key, variable in data.variables {
     if key[0] == '$' {
@@ -55,7 +63,7 @@ shell_execute :: proc(node: ^lib.ASTNode, command: string, is_optional: bool, da
   process, process_create_err := os.process_start({
     command     = full_command,
     stdout      = os.stdout,
-    stderr      = is_optional ? nil : os.stderr,
+    stderr      = supress_stderr ? nil : os.stderr,
     env         = env[:],
     working_dir = data.working_directory,
   })

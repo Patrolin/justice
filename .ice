@@ -157,6 +157,6 @@ pwd-invalid:
   cd Bar
   echo $(pwd).Path
 clean:
-  ? mkdir tmp
+  ?? mkdir tmp
   echo "" > tmp/out.txt
   cleandir tmp
