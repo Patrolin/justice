@@ -709,7 +709,9 @@ runInterpreter :: proc(parent: ^lib.ASTNode, data: ^InterpreterData) {
         if !data.execute_commands {return}
         // run the command
         command_starts_with :: proc(command, prefix: string) -> bool {
-          return command == prefix || lib.starts_with(command, prefix)
+          if command == prefix {return true}
+          if lib.starts_with(command, prefix) && len(command) > len(prefix) && command[len(prefix)] == ' ' {return true}
+          return false
         }
         /* from `Get-Help Remove-Item` */
         RM_ALIASES :: []string {

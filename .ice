@@ -156,3 +156,5 @@ pwd:
 pwd-invalid:
   cd Bar
   echo $(pwd).Path
+cba:
+  rm fail.ps1
