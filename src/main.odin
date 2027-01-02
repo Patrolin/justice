@@ -708,10 +708,24 @@ runInterpreter :: proc(parent: ^lib.ASTNode, data: ^InterpreterData) {
         }
         if !data.execute_commands {return}
         // run the command
-        if lib.starts_with(command, "rm ") || lib.starts_with(command, "del ") {
-          report_error("%v: Suspicious command: '%v', aborting.", get_location_of(node), command)
+        command_starts_with :: proc(command, prefix: string) -> bool {
+          return command == prefix || lib.starts_with(command, prefix)
         }
-        if command == "cd" || lib.starts_with(command, "cd ") {
+        /* from `Get-Help Remove-Item` */
+        RM_ALIASES :: []string {
+          "ri",
+          "rm",
+          "rmdir", // NOTE: Windows aliases all of these to Remove-Item, which is capable of recursively deleting the whole OS
+          "del",
+          "erase",
+          "rd",
+        }
+        for rm_alias in RM_ALIASES {
+          if command_starts_with(command, rm_alias) {
+            report_error("%v: Suspicious command: '%v', aborting.", get_location_of(node), command)
+          }
+        }
+        if command_starts_with(command, "cd") {
           if len(command) < 3 {
             report_error("%v: cd requires a path", get_location_of(node))
           }
