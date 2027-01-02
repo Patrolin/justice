@@ -147,9 +147,11 @@ clean:
 ```
 
 ## Dev
+- Run with `odin run src -out:ice-debug.exe -- <runnable>`.
 - Build with `odin run src -out:ice-debug.exe -- release`.
 
 ## Todo list (do we need any of these?)
-- allow `#` comments outside of commands
+- `#` comments outside of commands
 - custom flags before `<runnable>` as `foo :: flag`
-- ability to run substeps via `! step <..ARGS>`
+- integer arguments as `foo :: int_arg`
+- running substeps as `! step <..ARGS>`
